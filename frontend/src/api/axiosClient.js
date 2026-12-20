@@ -41,7 +41,11 @@ axiosClient.interceptors.response.use(
       }
     }
     const apiError = error.response?.data?.error;
-    return Promise.reject(new Error(apiError || error.message));
+    const wrapped = new Error(apiError || error.message);
+    // No response at all = offline / server unreachable (used by the offline queue).
+    wrapped.isNetworkError = !error.response;
+    wrapped.status = error.response?.status;
+    return Promise.reject(wrapped);
   }
 );
 

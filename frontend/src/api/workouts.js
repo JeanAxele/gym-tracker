@@ -3,6 +3,7 @@
 // as unused compatibility debt and is not called from the frontend.
 
 import client from './axiosClient.js';
+import { offlineQueue } from '../lib/offlineQueue.js';
 
 export async function listWorkouts() {
   return client.get('/workouts');
@@ -24,8 +25,18 @@ export async function deleteWorkout(id) {
   return client.delete(`/workouts/${id}`);
 }
 
+export const rawCompleteWorkout = (id) => client.post(`/workouts/${id}/complete`);
+
+// Offline-tolerant: queued and replayed when the connection returns. The
+// optimistic result only carries what the callers need to leave the editor.
 export async function completeWorkout(id) {
-  return client.post(`/workouts/${id}/complete`);
+  try {
+    return await rawCompleteWorkout(id);
+  } catch (err) {
+    if (!err?.isNetworkError) throw err;
+    offlineQueue.enqueueComplete(Number(id));
+    return { id: Number(id), ended_at: new Date().toISOString(), offline: true };
+  }
 }
 
 export async function addWorkoutExercise(workoutId, payload) {

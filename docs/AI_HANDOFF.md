@@ -995,6 +995,35 @@ Never calls live OpenAI. Frontend: `speech.test.js`, `assistant.test.js`.
 
 ---
 
+## 2.18 Offline PWA — IMPLEMENTED (frontend only, no backend/migration change)
+
+- **Installable:** `frontend/public/manifest.webmanifest`, icons (`icon-192/512`, maskable), `favicon.svg`,
+  manifest link in `index.html`.
+- **Service worker** (`frontend/public/sw.js`, registered in `main.jsx` for production builds only):
+  app shell cached (navigation = network-first, falls back to cached `/`); `/assets/*` cache-first;
+  GET `/api/workouts*`, `/api/exercises*`, `/api/templates*`, `/api/auth/me` network-first with cache
+  fallback (5 s timeout). With no cache it returns `Response.error()` so axios sees a real network
+  error. The SW never touches non-GET requests. Bump `VERSION` to invalidate caches. Logout posts
+  `clear-api-cache` (cached API data is per-user).
+- **Offline write queue** (`src/lib/offlineQueue.js`, localStorage `gym.offlineQueue.v1`): covers only
+  Set create / patch / delete and `complete workout`. `axiosClient` tags errors with `isNetworkError`
+  and `status`. `api/sets.js` and `completeWorkout` queue on network error and return an optimistic
+  result. Sets created offline get `tmp-<n>` ids; edits fold into the pending create, deleting a temp
+  set drops it, `idMap` keeps temp→real ids so stale UI state still resolves.
+- **Sync** (`src/offline/sync.js`): replays in order on startup, `online`, and tab visible. Network
+  error stops the run and keeps ops; any other error (4xx) moves the op to `failed` and continues.
+  `OfflineBanner` (in `AppShell`) shows offline / pending / rejected counts.
+- **Auth:** offline startup with a stored token no longer logs out (`AuthContext` only drops the token
+  on non-network errors). 401 expiry keeps the queue; only explicit logout resets it.
+- **Tests:** `src/lib/offlineQueue.test.js` (7). Verified in headless Chromium against a real backend:
+  offline set logging + finish, offline reload, replay on reconnect.
+- **Known limits / next steps:** adding/removing exercises, starting from a template, templates and the
+  assistant still need the network. A page reload while offline shows the *cached* workout without the
+  still-queued sets (no overlay of pending ops yet). Google Fonts are not cached offline (system font
+  fallback). No Background Sync API (replay needs the app open). Not yet verified on a real Galaxy S21.
+
+---
+
 # 3. CURRENT DATABASE SCHEMA
 
 This is the **exact live schema** of `backend/gym.db`, dumped from `sqlite_master` on 2026-09-06,

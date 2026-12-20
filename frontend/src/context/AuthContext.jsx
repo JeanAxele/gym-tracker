@@ -4,6 +4,7 @@
 // - A global 'auth:unauthorized' event (dispatched by axiosClient on 401)
 //   resets state so an expired/invalid token can't keep us "logged in".
 
+import { offlineQueue } from '@/lib/offlineQueue.js';
 import {
   createContext,
   useCallback,
@@ -23,6 +24,7 @@ export function AuthProvider({ children }) {
 
   const applyLogout = useCallback(() => {
     clearToken();
+
     setTokenState(null);
     setUser(null);
   }, []);
@@ -43,9 +45,16 @@ export function AuthProvider({ children }) {
           setTokenState(existing);
           setUser(me);
         }
-      } catch {
-        // Token invalid/expired -> drop it.
-        if (!cancelled) applyLogout();
+      } catch (err) {
+        if (cancelled) return;
+        if (err?.isNetworkError) {
+          // Offline and no cached profile: keep the token, stay signed in
+          // locally; the session is re-validated once the network is back.
+          setTokenState(existing);
+        } else {
+          // Token invalid/expired -> drop it.
+          applyLogout();
+        }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -107,6 +116,12 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(() => {
+    // Explicit logout only (not 401 expiry): per-user offline data must not
+    // leak to the next account, but an expired token must not eat pending work.
+    offlineQueue.reset();
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage('clear-api-cache');
+    }
     applyLogout();
   }, [applyLogout]);
 
