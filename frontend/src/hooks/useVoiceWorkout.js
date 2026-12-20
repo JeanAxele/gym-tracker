@@ -1,12 +1,17 @@
 // Hands-free workout mode: continuous listening + spoken feedback + screen
 // wake lock, wired to the voice session controller (src/lib/voiceSession.js).
 // Online only: going offline turns it off and manual entry keeps working.
+//
+// Offline-first editor (src/offline/*): the editor edits a local IndexedDB copy
+// that syncs through /workouts/sync. Voice writes go straight to the server
+// (assistant execute, DELETE for undo) with *server* ids, then the editor
+// re-reads the workout, which refreshes the local copy. Pending local edits
+// are synced first so the server revision does not fork.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { executeAssistant, interpretAssistant } from '@/api/assistant.js';
-import { deleteSet } from '@/api/sets.js';
-import { deleteWorkoutExercise } from '@/api/workouts.js';
+import client from '@/api/axiosClient.js';
+import { syncPendingWorkouts } from '@/offline/workouts.js';
 import useOnlineStatus from '@/hooks/useOnlineStatus.js';
 import { createContinuousListener, isSpeechSupported } from '@/lib/speech.js';
 import { speak, stopSpeaking } from '@/lib/tts.js';
@@ -14,6 +19,35 @@ import { createVoiceSession, voiceText } from '@/lib/voiceSession.js';
 import { createWakeLock } from '@/lib/wakeLock.js';
 
 const IDLE_OFF_MS = 10 * 60 * 1000;
+const ASSISTANT_TIMEOUT_MS = 30000; // provider timeout is 20 s server-side
+
+// axiosClient drops axios' error code: no HTTP status + network/timeout text
+// means the server was not reached.
+function markNetwork(err) {
+  if (err && err.status == null && /network|timeout|offline/i.test(err.message || '')) {
+    err.isNetworkError = true;
+  }
+  throw err;
+}
+
+const syncFirst = () => syncPendingWorkouts().catch(() => {});
+
+const voiceApi = {
+  interpret: (payload) =>
+    client
+      .post('/assistant/interpret', payload, { timeout: ASSISTANT_TIMEOUT_MS })
+      .catch(markNetwork),
+  execute: async (commands) => {
+    await syncFirst();
+    return client
+      .post('/assistant/execute', { commands }, { timeout: ASSISTANT_TIMEOUT_MS })
+      .catch(markNetwork);
+  },
+  // Undo targets server ids returned by execute, not local editor ids.
+  deleteSet: (setId) => client.delete(`/sets/${setId}`).catch(markNetwork),
+  deleteWorkoutExercise: (weId) =>
+    client.delete(`/workout-exercises/${weId}`).catch(markNetwork),
+};
 
 const EMPTY = {
   busy: false,
@@ -103,19 +137,14 @@ export default function useVoiceWorkout({
   }, [locale, sayAndStop]);
 
   const start = useCallback(() => {
-    if (activeRef.current || !supported || !online) return;
+    if (activeRef.current || !supported || !online || workoutId == null) return;
     setError(null);
     setState(EMPTY);
 
     const session = createVoiceSession({
       workoutId,
       locale,
-      api: {
-        interpret: interpretAssistant,
-        execute: executeAssistant,
-        deleteSet,
-        deleteWorkoutExercise,
-      },
+      api: voiceApi,
       speak: talk,
       onChange: setState,
       getExerciseNames: () => callbacks.current.getExerciseNames?.() || [],
@@ -194,6 +223,7 @@ export default function useVoiceWorkout({
   return {
     supported,
     online,
+    ready: workoutId != null,
     active,
     listening,
     speaking,

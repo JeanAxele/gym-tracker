@@ -1,10 +1,3 @@
-// Auth context: owns the JWT + current user and exposes login/register/logout.
-// - Token is persisted in localStorage via utils/storage.js.
-// - On mount we hydrate the user from /auth/me if a token exists.
-// - A global 'auth:unauthorized' event (dispatched by axiosClient on 401)
-//   resets state so an expired/invalid token can't keep us "logged in".
-
-import { offlineQueue } from '@/lib/offlineQueue.js';
 import {
   createContext,
   useCallback,
@@ -13,6 +6,7 @@ import {
   useState,
 } from 'react';
 import { getToken, setToken, clearToken } from '../utils/storage.js';
+import { getLocalProfile, setLocalProfile } from '../offline/snapshots.js';
 import * as authApi from '../api/auth.js';
 
 export const AuthContext = createContext(null);
@@ -24,7 +18,7 @@ export function AuthProvider({ children }) {
 
   const applyLogout = useCallback(() => {
     clearToken();
-
+    setLocalProfile(null);
     setTokenState(null);
     setUser(null);
   }, []);
@@ -42,17 +36,16 @@ export function AuthProvider({ children }) {
       try {
         const me = await authApi.me();
         if (!cancelled) {
+          setLocalProfile(me);
           setTokenState(existing);
           setUser(me);
         }
-      } catch (err) {
+      } catch (error) {
         if (cancelled) return;
-        if (err?.isNetworkError) {
-          // Offline and no cached profile: keep the token, stay signed in
-          // locally; the session is re-validated once the network is back.
-          setTokenState(existing);
+        const profile = getLocalProfile();
+        if (profile && (!error.status || error.status === 401 || error.status >= 500)) {
+          setUser(profile);
         } else {
-          // Token invalid/expired -> drop it.
           applyLogout();
         }
       } finally {
@@ -66,12 +59,13 @@ export function AuthProvider({ children }) {
     };
   }, [applyLogout]);
 
-  // React to global 401s (e.g. token expired mid-session).
   useEffect(() => {
-    const onUnauthorized = () => applyLogout();
-    window.addEventListener('auth:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('auth:unauthorized', onUnauthorized);
-  }, [applyLogout]);
+    const refreshAccount = (event) => {
+      if (event.key === null || event.key === 'gym.token') window.location.reload();
+    };
+    window.addEventListener('storage', refreshAccount);
+    return () => window.removeEventListener('storage', refreshAccount);
+  }, []);
 
   // LOGIN: ottiene un token JWT dal backend e carica l'utente.
   const login = useCallback(async ({ email, password }) => {
@@ -80,20 +74,23 @@ export function AuthProvider({ children }) {
     //    e lo rinominiamo `accessToken`.
     const { access_token: accessToken } = await authApi.login({ email, password });
 
-    // 2) Salviamo SUBITO il token: in localStorage (setToken, cosi' sopravvive
-    //    al refresh) e nello stato React (setTokenState, cosi' la UI reagisce).
-    //    E' importante salvarlo PRIMA del passo 3, perche' l'interceptor di
-    //    axios legge il token dallo storage e lo allega come header
-    //    "Authorization: Bearer ..." alla chiamata /auth/me.
+    // The request interceptor needs the token before fetching the account.
     setToken(accessToken);
-    setTokenState(accessToken);
 
     // 3) Con il token ormai attivo, chiediamo "chi sono" (GET /auth/me) per
     //    avere i dati dell'utente (id, email, ...) e li mettiamo nello stato.
-    const me = await authApi.me();
+    let me;
+    try {
+      me = await authApi.me();
+      setLocalProfile(me);
+    } catch (error) {
+      applyLogout();
+      throw error;
+    }
+    setTokenState(accessToken);
     setUser(me);
     return me;
-  }, []);
+  }, [applyLogout]);
 
   // REGISTER: la logica di registrazione con email e password.
   // E' volutamente semplice perche' la validazione (email valida, password
@@ -116,12 +113,6 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(() => {
-    // Explicit logout only (not 401 expiry): per-user offline data must not
-    // leak to the next account, but an expired token must not eat pending work.
-    offlineQueue.reset();
-    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
-      navigator.serviceWorker.controller.postMessage('clear-api-cache');
-    }
     applyLogout();
   }, [applyLogout]);
 

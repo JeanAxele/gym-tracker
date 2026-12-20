@@ -19,14 +19,16 @@ export default function VoiceWorkoutPanel({ voice }) {
       ? 'Voce disponibile solo online: continua con l\'inserimento manuale.'
       : !supported
         ? 'Questo browser non supporta il riconoscimento vocale (usa Chrome).'
-        : errorText(voice.error);
+        : !voice.ready
+          ? "Attendi che l'allenamento sia sincronizzato con il server."
+          : errorText(voice.error);
     return (
       <div className="flex flex-col gap-1.5">
         <AppButton
           type="button"
           variant="outline"
           block
-          disabled={!online || !supported}
+          disabled={!online || !supported || !voice.ready}
           onClick={voice.start}
         >
           <Headphones className="h-4 w-4" aria-hidden="true" />
