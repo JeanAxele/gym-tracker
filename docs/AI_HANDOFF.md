@@ -1032,8 +1032,14 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
   warning + 5 s countdown ("annulla"/"no" cancels, "sì" finishes now).
 - **Exercise ambiguity:** interpret clarification returns only the blocked command, so the controller
   re-interprets `"<utterance> (<chosen name>)"` to keep multi-set phrases intact.
-- **Backend:** only the provider instructions (`provider.py`): "N serie da R a W kg" → N `record_set`;
+- **Backend:** provider instructions (`provider.py`): "N serie da R a W kg" → N `record_set`;
   `add_exercise` first only if the exercise is not already on the Session. Tests in `test_assistant.py`.
+- **Rule-based interpreter** (`app/assistant/rules.py`, `HybridProvider` = default `get_provider()`):
+  common IT/EN gym phrases are parsed locally (no OpenAI call, no key needed): multi-set, single set,
+  reps-only, duration, "altra serie", "stesso peso", "± N kg", "aggiungi X", "fine allenamento".
+  Italian names map to catalog names via `ALIASES` (only if present in the user's catalog). Anything
+  unsure → `None` → LLM if `OPENAI_API_KEY` is set, else `unknown` ("Comando non riconosciuto").
+  Never emits deletes or ids. Tests: `tests/test_assistant_rules.py`.
 - **Editor fix:** assistant/voice writes now rebuild the editor blocks (`refreshWorkout`); before,
   `setData` alone did not refresh them because blocks are only rebuilt on id change.
 - **Browser limits (not fixable in a web app):** power button / screen off / app switch stops the mic;

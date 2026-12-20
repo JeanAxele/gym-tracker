@@ -215,5 +215,36 @@ def _loads_json(value: Any) -> Optional[dict[str, Any]]:
     return loaded if isinstance(loaded, dict) else None
 
 
+class HybridProvider:
+    """Rules first (free, instant); the LLM only for what the rules cannot parse.
+
+    Without an API key, unparsed text is "unknown" (not "unavailable"): the
+    common gym phrases keep working with no OpenAI account at all.
+    """
+
+    def __init__(self, settings: Optional[Settings] = None, llm: Optional[Any] = None) -> None:
+        from app.assistant.rules import RuleBasedProvider
+
+        self._settings = settings or get_settings()
+        self._rules = RuleBasedProvider()
+        self._llm = llm
+
+    def interpret(self, text: str, context: dict[str, Any]) -> ProviderInterpretation:
+        parsed = self._rules.interpret(text, context)
+        if parsed is not None:
+            logger.info("assistant_interpret source=rules")
+            return parsed
+        if (self._settings.openai_api_key or "").strip():
+            return (self._llm or OpenAIResponsesProvider(self._settings)).interpret(text, context)
+        return ProviderInterpretation(
+            status="unknown",
+            message=(
+                "Comando non riconosciuto"
+                if str(context.get("locale") or "").startswith("it")
+                else "Command not recognized"
+            ),
+        )
+
+
 def get_provider() -> AssistantProvider:
-    return OpenAIResponsesProvider()
+    return HybridProvider()

@@ -1,0 +1,207 @@
+"""Rule-based assistant interpreter (no LLM) + hybrid provider fallback."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+
+from app.assistant import service as assistant_service
+from app.assistant.models import ProviderInterpretation
+from app.assistant.provider import HybridProvider
+from app.assistant.rate_limit import reset as reset_rate_limit
+from app.assistant.rules import RuleBasedProvider, italian_number, normalize_utterance
+from app.core.config import get_settings
+from tests.helpers import empty_workout, get_workout, ok
+
+CATALOG = [
+    {"name": "Bench Press", "synonyms": ["Bench", "Flat Bench Press"]},
+    {"name": "Deadlift", "synonyms": ["Conventional Deadlift"]},
+    {"name": "Back Squat", "synonyms": ["Squat", "Barbell Squat"]},
+    {"name": "Pull Up", "synonyms": ["Pullup"]},
+    {"name": "Plank", "synonyms": ["Front Plank"]},
+    {"name": "Romanian Deadlift", "synonyms": ["RDL"]},
+]
+
+
+def ctx(session=("Bench Press",)):
+    return {
+        "locale": "it",
+        "has_explicit_session": True,
+        "session": {"exercises": [{"name": n} for n in session]},
+        "catalog": CATALOG,
+    }
+
+
+rules = RuleBasedProvider()
+
+
+def types(result):
+    return [i.type for i in result.intents]
+
+
+@pytest.fixture(autouse=True)
+def _reset_assistant_limit():
+    reset_rate_limit()
+    yield
+    reset_rate_limit()
+
+
+def test_numbers_and_units_are_normalized():
+    assert italian_number("sessanta") == 60
+    assert italian_number("ventotto") == 28
+    assert italian_number("trentuno") == 31
+    assert italian_number("centoventi") == 120
+    assert normalize_utterance("Panca: 3 serie da dieci a sessanta chili") == (
+        "panca 3 sets da 10 a 60 kg"
+    )
+    assert normalize_utterance("62,5 kg") == "62.5 kg"
+    assert normalize_utterance("sessanta e mezzo") == "60.5"
+    assert normalize_utterance("60 e mezzo") == "60.5"
+    assert normalize_utterance("squat 3x8") == "squat 3 x 8"
+
+
+def test_multi_set_phrase_for_exercise_on_session():
+    result = rules.interpret("panca piana 3 serie da 10 a 60 kg", ctx())
+    assert types(result) == ["record_set"] * 3
+    assert {i.exercise_query for i in result.intents} == {"Bench Press"}
+    assert result.intents[0].reps == 10
+    assert result.intents[0].weight_kg == Decimal("60")
+
+
+def test_multi_set_phrase_adds_missing_exercise_first():
+    result = rules.interpret("stacco da terra 3 serie da 5 con 100 chili", ctx())
+    assert types(result) == ["add_exercise", "record_set", "record_set", "record_set"]
+    assert result.intents[0].query == "Deadlift"
+
+
+@pytest.mark.parametrize(
+    "text,reps,weight",
+    [
+        ("panca 10 a 60", 10, Decimal("60")),
+        ("panca 10 ripetizioni con 62,5 chili", 10, Decimal("62.5")),
+        ("ho fatto 8 a 70", 8, Decimal("70")),
+        ("60 kg per 10", 10, Decimal("60")),
+        ("bench 12 at 50 kilos", 12, Decimal("50")),
+        ("panca 10 da 60", 10, Decimal("60")),  # one set, NOT 10 sets of 60
+    ],
+)
+def test_single_set(text, reps, weight):
+    result = rules.interpret(text, ctx())
+    assert types(result) == ["record_set"]
+    assert result.intents[0].reps == reps
+    assert result.intents[0].weight_kg == weight
+
+
+def test_short_form_and_number_words():
+    result = rules.interpret("squat tre per otto a cento", ctx(session=("Back Squat",)))
+    # "3 per 8" without "serie" is ambiguous (3x8 or 3 reps at 8?): left to the LLM.
+    assert result is None
+    result = rules.interpret("squat 3x8 a 100", ctx(session=("Back Squat",)))
+    assert types(result) == ["record_set"] * 3
+    assert result.intents[0].reps == 8
+
+
+def test_reps_only_and_duration():
+    result = rules.interpret("trazioni 8 ripetizioni", ctx())
+    assert types(result) == ["add_exercise", "record_set"]
+    assert result.intents[1].reps == 8 and result.intents[1].weight_kg is None
+    result = rules.interpret("plank un minuto", ctx(session=("Plank",)))
+    assert result.intents[0].duration_seconds == 60
+
+
+def test_incremental_phrases():
+    another = rules.interpret("un'altra serie", ctx()).intents[0]
+    assert another.use_last_reps and another.use_last_weight
+    assert rules.interpret("ancora una serie", ctx()).intents[0].use_last_weight
+    same = rules.interpret("8 con lo stesso peso", ctx()).intents[0]
+    assert same.reps == 8 and same.use_last_weight and not same.use_last_reps
+    more = rules.interpret("5 chili in più", ctx()).intents[0]
+    assert more.weight_delta_kg == Decimal("5") and more.use_last_reps
+    less = rules.interpret("2,5 kg in meno", ctx()).intents[0]
+    assert less.weight_delta_kg == Decimal("-2.5")
+
+
+def test_add_and_finish():
+    result = rules.interpret("aggiungi lo stacco rumeno", ctx())
+    assert types(result) == ["add_exercise"] and result.intents[0].query == "Romanian Deadlift"
+    assert types(rules.interpret("fine allenamento", ctx())) == ["finish_session"]
+    assert types(rules.interpret("finish workout", ctx())) == ["finish_session"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "hip thrust 3 serie da 10 a 80",  # not in catalog → LLM / unknown
+        "aggiungi qualcosa di nuovo",
+        "ciao come stai",
+        "panca 9 serie da 10 a 60",  # more sets than one phrase may create
+        "cancella l'ultima serie",  # deletes are never produced
+    ],
+)
+def test_unsure_returns_none(text):
+    assert rules.interpret(text, ctx()) is None
+
+
+class _FakeLLM:
+    def __init__(self):
+        self.calls = []
+
+    def interpret(self, text, context):
+        self.calls.append(text)
+        return ProviderInterpretation(status="unknown")
+
+
+def test_hybrid_uses_llm_only_when_rules_fail(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "sk-test")
+    llm = _FakeLLM()
+    provider = HybridProvider(settings, llm=llm)
+    assert provider.interpret("panca 10 a 60", ctx()).status == "ready"
+    assert llm.calls == []
+    provider.interpret("hip thrust 3 serie da 10 a 80", ctx())
+    assert llm.calls == ["hip thrust 3 serie da 10 a 80"]
+
+
+def test_hybrid_without_key_is_unknown_not_unavailable(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    result = HybridProvider(settings).interpret("ciao come stai", ctx())
+    assert result.status == "unknown"
+    assert result.message == "Comando non riconosciuto"
+
+
+def test_api_works_without_openai_key(client, user_a, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    monkeypatch.setattr(assistant_service, "get_provider", HybridProvider)
+    workout = empty_workout(client, user_a["headers"])
+    body = ok(
+        client.post(
+            "/api/assistant/interpret",
+            headers=user_a["headers"],
+            json={
+                "text": "panca piana 3 serie da 10 a 60 kg",
+                "workout_id": workout["id"],
+                "locale": "it",
+            },
+        )
+    )
+    assert body["status"] == "ready"
+    assert [c["type"] for c in body["commands"]] == [
+        "add_exercise",
+        "record_set",
+        "record_set",
+        "record_set",
+    ]
+    executed = ok(
+        client.post(
+            "/api/assistant/execute",
+            headers=user_a["headers"],
+            json={"commands": [c["payload"] for c in body["commands"]]},
+        )
+    )
+    assert executed["status"] == "executed"
+    detail = get_workout(client, user_a["headers"], workout["id"])
+    assert detail["exercises"][0]["exercise"]["name"] == "Bench Press"
+    assert len(detail["exercises"][0]["sets"]) == 3
