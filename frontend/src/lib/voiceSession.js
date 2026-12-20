@@ -318,7 +318,10 @@ export function createVoiceSession({
       return;
     }
     if (data?.status === 'unknown') {
-      await say(t.notUnderstood);
+      // The rule interpreter explains *why* (e.g. "Non trovo squat tra i tuoi
+      // esercizi"); the generic server default stays the short local phrase.
+      const specific = data.message && !/could not understand/i.test(data.message);
+      await say(specific ? data.message : t.notUnderstood);
       return;
     }
     await say(t.error(data?.message));

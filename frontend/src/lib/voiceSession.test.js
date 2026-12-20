@@ -233,6 +233,19 @@ describe('voice session', () => {
     expect(ctx.spoken.at(-1)).toContain('Connessione persa');
   });
 
+  it('speaks the server explanation for an exercise not in the catalog', async () => {
+    const ctx = setup({
+      interpret: [
+        { status: 'unknown', message: "Non trovo squat tra i tuoi esercizi. Aggiungilo prima nell'app." },
+        { status: 'unknown', message: 'I could not understand that command' },
+      ],
+    });
+    await ctx.session.handleTranscript('squat 3 serie da 8 a 100');
+    expect(ctx.spoken.at(-1)).toBe("Non trovo squat tra i tuoi esercizi. Aggiungilo prima nell'app.");
+    await ctx.session.handleTranscript('boh 3 cose');
+    expect(ctx.spoken.at(-1)).toBe('Non ho capito.');
+  });
+
   it('refuses session-level commands by voice', async () => {
     const ctx = setup({ interpret: [ready({ type: 'start_template', query: 'Push' })] });
     await ctx.session.handleTranscript('inizia scheda push day 1');

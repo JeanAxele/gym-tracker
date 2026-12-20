@@ -130,10 +130,74 @@ def test_add_and_finish():
 
 
 @pytest.mark.parametrize(
+    "text,spoken",
+    [
+        ("hip thrust 3 serie da 10 a 80", "hip thrust"),
+        ("aggiungi qualcosa di nuovo", "qualcosa di nuovo"),
+    ],
+)
+def test_exercise_not_in_catalog_is_explained(text, spoken):
+    result = rules.interpret(text, ctx())
+    assert result.status == "unknown"
+    assert result.message == f"Non trovo {spoken} tra i tuoi esercizi. Aggiungilo prima nell'app."
+
+
+# Shaped like a real personal catalog (custom names, no global seed).
+PERSONAL = [
+    {"name": n, "synonyms": []}
+    for n in [
+        "Deadlift", "Dumbbell Deadlift", "Pull Ups", "Pull-ups (Supported Machine)", "Push up",
+        "Machine Leg Press (incline)", "Machine Leg Curl (prone)", "Hammer Curl", "Bar Dips",
+        "Machine Dips", "Abs Crunch", "Bike Indoor", "Treadmil",
+        "Dumbbell Alternating Biceps Curl (standing)",
+    ]
+]
+
+
+@pytest.mark.parametrize(
+    "spoken,expected",
+    [
+        ("trazioni", "Pull Ups"),
+        ("pull ups", "Pull Ups"),
+        ("trazioni assistite", "Pull-ups (Supported Machine)"),
+        ("flessioni", "Push up"),
+        ("stacco da terra", "Deadlift"),
+        ("stacco con manubri", "Dumbbell Deadlift"),
+        ("pressa", "Machine Leg Press (incline)"),
+        ("leg press", "Machine Leg Press (incline)"),
+        ("leg curl", "Machine Leg Curl (prone)"),
+        ("curl martello", "Hammer Curl"),
+        ("hammer curl", "Hammer Curl"),
+        ("parallele", "Bar Dips"),
+        ("dip alla macchina", "Machine Dips"),
+        ("curl alternato", "Dumbbell Alternating Biceps Curl (standing)"),
+        ("tapis roulant", "Treadmil"),
+    ],
+)
+def test_matches_a_personal_catalog_with_custom_names(spoken, expected):
+    context = {"locale": "it", "has_explicit_session": True, "session": {"exercises": []},
+               "catalog": PERSONAL}
+    result = rules.interpret(f"{spoken} 3 serie da 10 a 20 kg", context)
+    assert result.status == "ready", result.message
+    assert result.intents[0].query == expected
+
+
+def test_personal_synonym_wins():
+    catalog = [{"name": "Panca Smith", "synonyms": ["panca piana"]}, *CATALOG]
+    context = {**ctx(session=()), "catalog": catalog}
+    result = rules.interpret("panca piana 10 a 60", context)
+    assert result.intents[0].query == "Panca Smith"
+
+
+def test_curl_alone_is_ambiguous_on_personal_catalog():
+    context = {"locale": "it", "has_explicit_session": True, "session": {"exercises": []},
+               "catalog": PERSONAL}
+    assert rules.interpret("curl 10 a 12", context).status == "unknown"
+
+
+@pytest.mark.parametrize(
     "text",
     [
-        "hip thrust 3 serie da 10 a 80",  # not in catalog → LLM / unknown
-        "aggiungi qualcosa di nuovo",
         "ciao come stai",
         "panca 9 serie da 10 a 60",  # more sets than one phrase may create
         "cancella l'ultima serie",  # deletes are never produced

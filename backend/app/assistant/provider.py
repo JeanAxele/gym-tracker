@@ -231,11 +231,13 @@ class HybridProvider:
 
     def interpret(self, text: str, context: dict[str, Any]) -> ProviderInterpretation:
         parsed = self._rules.interpret(text, context)
-        if parsed is not None:
+        if parsed is not None and parsed.status != "unknown":
             logger.info("assistant_interpret source=rules")
             return parsed
         if (self._settings.openai_api_key or "").strip():
             return (self._llm or OpenAIResponsesProvider(self._settings)).interpret(text, context)
+        if parsed is not None:
+            return parsed  # e.g. "Non trovo X tra i tuoi esercizi"
         return ProviderInterpretation(
             status="unknown",
             message=(

@@ -7,6 +7,8 @@ are mapped to *catalog names* taken from the request context.
 
 Anything it does not fully understand returns ``None`` and is left to the LLM
 (when an API key is configured) — a wrong guess is worse than a fallback.
+A recognised command whose exercise is not in the user's catalog returns
+status "unknown" with a spoken-friendly message (the LLM may still try).
 
 Covered:
   - "panca piana 3 serie da 10 a 60 kg", "squat 3x8 a 100", "3 serie da 12"
@@ -27,9 +29,11 @@ from app.assistant.models import ProviderIntent, ProviderInterpretation
 
 MAX_SETS_PER_PHRASE = 7  # + one add_exercise stays within ASSISTANT_MAX_COMMANDS (8)
 
-# Italian gym vocabulary → seeded catalog names. Only used when that name is
-# actually in the user's catalog (context), so a missing exercise falls back.
-ALIASES: dict[str, str] = {
+# Italian gym vocabulary → English exercise names (one or several, tried in
+# order). Targets are matched loosely against the user's *own* catalog
+# ("Pull Up" finds "Pull Ups", "Leg Press" finds "Machine Leg Press (incline)"),
+# so personal catalogs with custom names work too.
+ALIASES: dict[str, Any] = {
     "panca": "Bench Press",
     "panca piana": "Bench Press",
     "distensioni panca": "Bench Press",
@@ -78,6 +82,27 @@ ALIASES: dict[str, str] = {
     "alzate gambe": "Hanging Leg Raise",
     "crunch cavi": "Cable Crunch",
     "crunch cavo": "Cable Crunch",
+    "pressa orizzontale": "Leg Press",
+    "curl martello": "Hammer Curl",
+    "hammer": "Hammer Curl",
+    "curl manubri alternati": ("Dumbbell Alternating Biceps Curl", "Dumbbell Curl"),
+    "curl alternato": ("Dumbbell Alternating Biceps Curl", "Dumbbell Curl"),
+    "stacco manubri": "Dumbbell Deadlift",
+    "parallele": ("Bar Dips", "Dips"),
+    "dip": ("Bar Dips", "Dips"),
+    "dips": ("Bar Dips", "Dips"),
+    "dip macchina": "Machine Dips",
+    "trazioni assistite": ("Pull-ups (Supported Machine)", "Assisted Pull Up"),
+    "trazioni macchina": ("Pull-ups (Supported Machine)", "Assisted Pull Up"),
+    "addominali": ("Abs Crunch", "Crunch"),
+    "crunch": ("Abs Crunch", "Crunch"),
+    "cyclette": ("Bike Indoor", "Stationary Bike"),
+    "bici": ("Bike Indoor", "Stationary Bike"),
+    "tapis roulant": ("Treadmill", "Treadmil"),
+    "camminata": ("Indoor Walking", "Walking"),
+    "pulley": ("Pulley Machine",),
+    "corda pulley": ("Pulley Machine Rope",),
+    "croci": ("Shoulder Fly", "Chest Fly"),
 }
 
 # Words ignored when comparing exercise phrases ("lo stacco da terra" = "stacco terra").
@@ -194,33 +219,76 @@ _PREFIX = re.compile(
 )
 
 
+def _loose(text: str, *, drop_brackets: bool = False) -> str:
+    """Spacing/plural/punctuation-insensitive key: "Pull-ups" = "pull ups" = "Pull Up"."""
+    s = _strip_accents(text.lower())
+    if drop_brackets:
+        s = re.sub(r"\([^)]*\)", " ", s)
+    words = [w for w in re.split(r"[^a-z0-9]+", s) if w and w not in _STOP]
+    words = [w[:-1] if len(w) >= 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
+    return "".join(words)
+
+
 class ExerciseMatcher:
-    """Map a spoken exercise phrase to a catalog name from the request context."""
+    """Map a spoken exercise phrase to a name from the user's catalog (context).
+
+    Levels, first unique hit wins: exact name/synonym → loose key → loose key
+    without "(…)" → the wanted key contained in exactly one catalog name.
+    Italian aliases are tried the same way with their English target names.
+    """
 
     def __init__(self, context: dict[str, Any]) -> None:
-        catalog = context.get("catalog") or []
-        self.catalog_names = {row["name"] for row in catalog if row.get("name")}
-        self.lookup: dict[str, str] = {}
+        catalog = [row for row in context.get("catalog") or [] if row.get("name")]
+        self.exact: dict[str, str] = {}
+        self.labels: list[tuple[str, str, str]] = []  # (loose, loose_no_brackets, name)
+        for row in catalog:
+            name = row["name"]
+            for label in [name, *(row.get("synonyms") or [])]:
+                self.exact.setdefault(_phrase_key(label), name)
+                self.labels.append((_loose(label), _loose(label, drop_brackets=True), name))
         session = context.get("session") or {}
         self.session_names = {
             _phrase_key(row["name"]) for row in session.get("exercises") or [] if row.get("name")
         }
         self.has_session = bool(context.get("has_explicit_session"))
-        for row in catalog:
-            name = row.get("name")
-            if not name:
-                continue
-            for label in [name, *(row.get("synonyms") or [])]:
-                self.lookup.setdefault(_phrase_key(label), name)
-        for alias, name in ALIASES.items():
-            if name in self.catalog_names:
-                self.lookup.setdefault(_phrase_key(alias), name)
 
-    def match(self, phrase: str) -> Optional[str]:
-        key = _phrase_key(phrase)
+    def _unique(self, names: list[str]) -> Optional[str]:
+        distinct = list(dict.fromkeys(names))
+        return distinct[0] if len(distinct) == 1 else None
+
+    def _find(self, wanted: str) -> Optional[str]:
+        hit = self.exact.get(_phrase_key(wanted))
+        if hit:
+            return hit
+        key = _loose(wanted)
         if not key:
             return None
-        return self.lookup.get(key)
+        bare = _loose(wanted, drop_brackets=True)
+        for candidates in (
+            [name for full, _, name in self.labels if full == key],
+            [name for _, short, name in self.labels if short == bare],
+            [name for _, short, name in self.labels if len(bare) >= 4 and bare in short],
+        ):
+            hit = self._unique(candidates)
+            if hit:
+                return hit
+        return None
+
+    def match(self, phrase: str) -> Optional[str]:
+        if not _phrase_key(phrase):
+            return None
+        alias = ALIASES.get(_phrase_key(phrase))
+        if alias is None:
+            alias = next(
+                (v for k, v in ALIASES.items() if _phrase_key(k) == _phrase_key(phrase)), None
+            )
+        targets = (alias,) if isinstance(alias, str) else tuple(alias or ())
+        # The user's own words first (catalog names/synonyms), then the alias targets.
+        for wanted in (phrase, *targets):
+            hit = self._find(wanted)
+            if hit:
+                return hit
+        return None
 
     def on_session(self, name: str) -> bool:
         return _phrase_key(name) in self.session_names
@@ -287,7 +355,9 @@ class RuleBasedProvider:
         m = _ADD.match(s)
         if m:
             name = matcher.match(m["ex"])
-            return _ready(ProviderIntent(type="add_exercise", query=name)) if name else None
+            if not name:
+                return _not_found(m["ex"], context)
+            return _ready(ProviderIntent(type="add_exercise", query=name))
 
         if _ANOTHER.match(s) or _SAME_ALL.match(s):
             return _ready(_last_set(reps=True, weight=True))
@@ -318,16 +388,20 @@ class RuleBasedProvider:
 
         m = _MULTI.match(s)
         if m and 1 <= int(m["n"]) <= MAX_SETS_PER_PHRASE:
-            return _sets(matcher, m["ex"], int(m["n"]), reps=int(m["reps"]), weight=_dec(m["w"]))
+            return _sets(
+                matcher, context, m["ex"], int(m["n"]), reps=int(m["reps"]), weight=_dec(m["w"])
+            )
 
         for pattern in (_SINGLE, _WEIGHT_FIRST):
             m = pattern.match(s)
             if m:
-                return _sets(matcher, m["ex"], 1, reps=int(m["reps"]), weight=_dec(m["w"]))
+                return _sets(
+                    matcher, context, m["ex"], 1, reps=int(m["reps"]), weight=_dec(m["w"])
+                )
 
         m = _REPS_ONLY.match(s)
         if m:
-            return _sets(matcher, m["ex"], 1, reps=int(m["reps"]))
+            return _sets(matcher, context, m["ex"], 1, reps=int(m["reps"]))
 
         m = _DURATION.match(s)
         if m:
@@ -335,7 +409,7 @@ class RuleBasedProvider:
             if value is None:
                 return None
             seconds = int(value * 60) if m["unit"] == "min" else int(value)
-            return _sets(matcher, m["ex"], 1, duration=seconds)
+            return _sets(matcher, context, m["ex"], 1, duration=seconds)
 
         return None
 
@@ -348,8 +422,20 @@ def _last_set(*, reps: bool = False, weight: bool = False) -> ProviderIntent:
     return ProviderIntent(type="record_set", use_last_reps=reps, use_last_weight=weight)
 
 
+def _not_found(phrase: str, context: dict[str, Any]) -> ProviderInterpretation:
+    """Command understood, exercise not in the user's catalog. Status "unknown"
+    so the hybrid provider can still ask the LLM when a key is configured."""
+    spoken = phrase.strip()
+    if str(context.get("locale") or "it").startswith("en"):
+        message = f"I can't find {spoken} in your exercises. Add it in the app first."
+    else:
+        message = f"Non trovo {spoken} tra i tuoi esercizi. Aggiungilo prima nell'app."
+    return ProviderInterpretation(status="unknown", message=message)
+
+
 def _sets(
     matcher: ExerciseMatcher,
+    context: dict[str, Any],
     phrase: str,
     count: int,
     *,
@@ -358,11 +444,13 @@ def _sets(
     duration: Optional[int] = None,
 ) -> Optional[ProviderInterpretation]:
     phrase = _PREFIX.sub("", phrase.strip()).strip()
+    if re.search(r"\d|\b(?:sets|reps|kg|sec|min|x)\b", phrase):
+        return None  # leftover numbers/units: the phrase did not really fit the pattern
     name: Optional[str] = None
     if phrase:
         name = matcher.match(phrase)
         if name is None:
-            return None  # unknown exercise words: let the LLM (or "unknown") handle it
+            return _not_found(phrase, context)
     if reps is not None and reps <= 0:
         return None
     intents: list[ProviderIntent] = []
