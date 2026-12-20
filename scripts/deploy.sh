@@ -92,13 +92,14 @@ else
 fi
 
 step "check $SITE_URL"
+# The backend takes a few seconds to come back after a restart (502 meanwhile).
 for i in $(seq 1 20); do
   code="$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/")"
-  [ "$code" = "200" ] && break
+  api="$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/api/auth/me")"
+  [ "$code" = "200" ] && [ "$api" = "401" ] && break
   sleep 3
 done
 echo "GET / -> $code"
-api="$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/api/auth/me")"
 echo "GET /api/auth/me -> $api (401 = API up, not logged in)"
 if [ "$code" != "200" ] || [ "$api" != "401" ]; then
   echo "Site check FAILED" >&2
