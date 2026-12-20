@@ -614,3 +614,61 @@ def test_extract_structured_output_from_output_list():
     }
     parsed = extract_structured_output(body)
     assert parsed["status"] == "unknown"
+
+
+def test_system_prompt_covers_multi_set_phrases():
+    from app.assistant.provider import _SYSTEM
+
+    assert "N serie da R a W kg" in _SYSTEM
+    assert "emit exactly N record_set intents" in _SYSTEM
+    assert "Never add an exercise that is already on the session" in _SYSTEM
+
+
+def test_multi_set_phrase_for_new_exercise_is_previewed_without_writes(
+    client, user_a, monkeypatch
+):
+    sets = [
+        ProviderIntent(
+            type="record_set",
+            exercise_query="Bench Press",
+            reps=10,
+            weight_kg=Decimal("60"),
+        )
+        for _ in range(3)
+    ]
+    provider = FakeProvider(
+        _ready(ProviderIntent(type="add_exercise", query="Bench Press"), *sets)
+    )
+    monkeypatch.setattr(assistant_service, "get_provider", lambda: provider)
+    workout = empty_workout(client, user_a["headers"])
+    body = ok(
+        _interpret(
+            client,
+            user_a["headers"],
+            "panca piana 3 serie da 10 a 60 kg",
+            workout_id=workout["id"],
+            locale="it",
+        )
+    )
+    assert body["status"] == "ready"
+    assert body["confirmation_required"] is False
+    assert [c["type"] for c in body["commands"]] == [
+        "add_exercise",
+        "record_set",
+        "record_set",
+        "record_set",
+    ]
+    for command in body["commands"][1:]:
+        assert command["payload"]["exercise_query"] == "Bench Press"
+        assert command["payload"]["reps"] == 10
+    detail = get_workout(client, user_a["headers"], workout["id"])
+    assert detail["exercises"] == []
+
+    # The client executes the plan one set at a time ("fine serie").
+    added = ok(_execute(client, user_a["headers"], [body["commands"][0]["payload"]]))
+    assert added["status"] == "executed"
+    one = ok(_execute(client, user_a["headers"], [body["commands"][1]["payload"]]))
+    assert one["status"] == "executed"
+    assert one["results"][0]["data"]["reps"] == 10
+    detail = get_workout(client, user_a["headers"], workout["id"])
+    assert len(detail["exercises"][0]["sets"]) == 1

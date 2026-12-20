@@ -1,0 +1,116 @@
+// Hands-free voice mode control for the live Session editor.
+// Inactive: one button (disabled offline). Active: sticky status card.
+
+import { Headphones, Loader2, Mic, Square, Volume2 } from 'lucide-react';
+
+import AppButton from '@/components/ui/AppButton.jsx';
+
+function errorText(code) {
+  if (code === 'microphone_denied') return 'Microfono bloccato: abilitalo nelle impostazioni del sito.';
+  if (code === 'unavailable') return 'Il riconoscimento vocale si è interrotto. Riprova.';
+  return null;
+}
+
+export default function VoiceWorkoutPanel({ voice }) {
+  const { active, online, supported, state } = voice;
+
+  if (!active) {
+    const hint = !online
+      ? 'Voce disponibile solo online: continua con l\'inserimento manuale.'
+      : !supported
+        ? 'Questo browser non supporta il riconoscimento vocale (usa Chrome).'
+        : errorText(voice.error);
+    return (
+      <div className="flex flex-col gap-1.5">
+        <AppButton
+          type="button"
+          variant="outline"
+          block
+          disabled={!online || !supported}
+          onClick={voice.start}
+        >
+          <Headphones className="h-4 w-4" aria-hidden="true" />
+          Modalità vocale
+        </AppButton>
+        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      </div>
+    );
+  }
+
+  let status;
+  let StatusIcon = Mic;
+  if (voice.speaking) {
+    status = 'Sto parlando…';
+    StatusIcon = Volume2;
+  } else if (state.busy) {
+    status = 'Elaboro…';
+    StatusIcon = Loader2;
+  } else if (voice.listening) {
+    status = 'In ascolto';
+  } else {
+    status = 'Riavvio microfono…';
+  }
+
+  return (
+    <section
+      aria-live="polite"
+      className="sticky top-2 z-20 flex flex-col gap-2 rounded-xl border border-primary/40 bg-card p-3 shadow-lg"
+    >
+      <div className="flex items-center gap-2">
+        <span className="relative flex h-2.5 w-2.5">
+          {voice.listening && !voice.speaking ? (
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+          ) : null}
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
+        </span>
+        <StatusIcon
+          className={`h-4 w-4 text-muted-foreground ${state.busy && !voice.speaking ? 'animate-spin' : ''}`}
+          aria-hidden="true"
+        />
+        <span className="flex-1 text-sm font-semibold">{status}</span>
+        <AppButton type="button" variant="destructive" onClick={voice.stop}>
+          <Square className="h-3.5 w-3.5" aria-hidden="true" />
+          Stop
+        </AppButton>
+      </div>
+
+      {state.plan ? (
+        <p className="text-sm">
+          <span className="font-semibold">{state.plan.name}</span> · serie{' '}
+          {state.plan.done}/{state.plan.total} — di&apos; <em>fine serie</em>
+        </p>
+      ) : null}
+
+      {state.finishPending ? (
+        <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
+          Chiusura allenamento in corso — di&apos; <em>annulla</em> per fermarla
+        </p>
+      ) : null}
+
+      {state.choices ? (
+        <ol className="list-decimal pl-5 text-sm">
+          {state.choices.map((label) => (
+            <li key={label}>{label}</li>
+          ))}
+        </ol>
+      ) : null}
+
+      <dl className="grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
+        <dt className="text-muted-foreground">Sentito</dt>
+        <dd className="truncate">{voice.interim || state.lastHeard || '—'}</dd>
+        <dt className="text-muted-foreground">Risposta</dt>
+        <dd>{state.lastSpoken || '—'}</dd>
+      </dl>
+      {state.lastIgnored ? (
+        <p className="text-xs text-muted-foreground">
+          Ignorato (non sembra un comando): “{state.lastIgnored}”
+        </p>
+      ) : null}
+      {!voice.wakeLockHeld ? (
+        <p className="text-xs text-muted-foreground">
+          Lo schermo potrebbe spegnersi: tienilo acceso, a schermo spento l&apos;ascolto si ferma.
+        </p>
+      ) : null}
+    </section>
+  );
+}

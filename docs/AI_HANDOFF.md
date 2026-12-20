@@ -1024,6 +1024,50 @@ Never calls live OpenAI. Frontend: `speech.test.js`, `assistant.test.js`.
 
 ---
 
+## 2.19 Hands-free voice mode — IMPLEMENTED (online only; device test pending)
+
+Goal: log a whole Session by voice without touching the phone. Built on the §2.17 pipeline.
+
+- **UI:** `VoiceWorkoutPanel` ("Modalità vocale") on the active Session editor. Disabled offline
+  (manual entry + offline queue keep working). Header / per-exercise / Home mics are also disabled offline.
+- **Hook:** `useVoiceWorkout` = `createContinuousListener` (`lib/speech.js`: `continuous=true`, restarted
+  on every `end`, paused while TTS speaks and while the tab is hidden, stops on mic-denied / `network` /
+  5 instant restarts) + `lib/tts.js` (SpeechSynthesis, safety timeout) + `lib/wakeLock.js` (screen lock,
+  re-acquired on visible). Auto-off after 10 min without commands. Going offline → spoken notice + off.
+- **Controller:** `lib/voiceSession.js` (pure, tested). Routing: pending finish countdown → pending
+  clarification ("uno/due/tre") → local commands (`lib/voiceCommands.js`, no LLM: *fine serie, annulla,
+  sì/no, fine allenamento, stop voce*) → keyword gate (digits, number words, gym words, Session
+  exercise names; chatter is dropped without calling `/interpret`) → `/assistant/interpret`.
+- **Plan:** 2+ `record_set` for the same exercise (e.g. "panca piana 3 serie da 10 a 60 kg") → any
+  `add_exercise` runs now, sets become a client-side plan; each "fine serie" executes the next one.
+  One set → executed immediately. "fine serie" with no plan → "altra serie" with focus on the last WE.
+- **Undo:** last action only — deletes the Sets / WE it created (existing DELETE endpoints) and restores
+  the previous plan. Finish cannot be undone server-side, so "fine allenamento" runs after a spoken
+  warning + 5 s countdown ("annulla"/"no" cancels, "sì" finishes now).
+- **Exercise ambiguity:** interpret clarification returns only the blocked command, so the controller
+  re-interprets `"<utterance> (<chosen name>)"` to keep multi-set phrases intact.
+- **Backend:** only the provider instructions (`provider.py`): "N serie da R a W kg" → N `record_set`;
+  `add_exercise` first only if the exercise is not already on the Session. Tests in `test_assistant.py`.
+- **Editor fix:** assistant/voice writes now rebuild the editor blocks (`refreshWorkout`); before,
+  `setData` alone did not refresh them because blocks are only rebuilt on id change.
+- **Browser limits (not fixable in a web app):** power button / screen off / app switch stops the mic;
+  Android may play a system beep on every recognizer restart; Chrome required (Samsung Internet
+  support is poor); mic routing with Bluetooth headsets is not controllable; noise lowers accuracy.
+
+### Manual Galaxy S21 checklist (pending)
+
+1. Chrome PWA from the HTTPS deploy, active Session editor → "Modalità vocale" → hears "Modalità vocale attiva"
+2. Screen stays on for > the system timeout while voice mode is on
+3. "panca piana 3 serie da 10 a 60 kg" → exercise added, plan 0/3, nothing logged yet
+4. "fine serie" ×3 → 3 Sets appear in the editor, spoken "Serie n di 3"
+5. "annulla" → last Set removed, plan back to 2/3
+6. Nearby chatter is shown as "Ignorato" and does not create Sets
+7. "fine allenamento" → warning; "annulla" keeps it open; again + wait 5 s → Session completed
+8. Airplane mode during voice mode → spoken notice, button disabled, manual entry still works
+9. Check whether restart beeps are tolerable during a full workout; battery drain over ~1 h
+
+---
+
 # 3. CURRENT DATABASE SCHEMA
 
 This is the **exact live schema** of `backend/gym.db`, dumped from `sqlite_master` on 2026-09-06,

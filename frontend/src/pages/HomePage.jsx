@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Dumbbell, Mic, Plus, Loader2, AlertCircle, RotateCw } from 'lucide-react';
 
 import useAuth from '@/hooks/useAuth.js';
+import useOnlineStatus from '@/hooks/useOnlineStatus.js';
 import useAsync from '@/hooks/useAsync.js';
 import { listWorkouts } from '@/api/workouts.js';
 import PageContainer from '@/components/ui/PageContainer.jsx';
@@ -23,6 +24,7 @@ export default function HomePage() {
   const [assistantOpen, setAssistantOpen] = useState(false);
 
   const { data: workouts, error, loading, reload } = useAsync(listWorkouts, []);
+  const online = useOnlineStatus();
 
   const handleAssistantExecuted = (executeResult) => {
     const created = createdWorkoutId(executeResult);
@@ -44,8 +46,10 @@ export default function HomePage() {
           <button
             type="button"
             onClick={() => setAssistantOpen(true)}
+            disabled={!online}
             aria-label="Voice assistant"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title={online ? 'Voice assistant' : 'Voice assistant needs a connection'}
+            className="inline-flex disabled:pointer-events-none disabled:opacity-40 h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Mic className="h-5 w-5" aria-hidden="true" />
           </button>

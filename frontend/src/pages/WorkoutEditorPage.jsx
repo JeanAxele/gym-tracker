@@ -29,6 +29,10 @@ import AppButton from '@/components/ui/AppButton.jsx';
 import WorkoutForm from '@/components/workouts/WorkoutForm.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
+import VoiceWorkoutPanel from '@/components/assistant/VoiceWorkoutPanel.jsx';
+import useVoiceWorkout from '@/hooks/useVoiceWorkout.js';
+import { preferredLocale } from '@/lib/speech.js';
+import { getAssistantLocale } from '@/utils/storage.js';
 import {
   createdWorkoutId,
   didFinishSession,
@@ -71,6 +75,8 @@ export default function WorkoutEditorPage() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [focusWeId, setFocusWeId] = useState(null);
   const blocksRef = useRef([]);
+  const weightsRef = useRef({});
+  weightsRef.current = weights;
 
   useEffect(() => {
     if (!workout) return undefined;
@@ -100,6 +106,42 @@ export default function WorkoutEditorPage() {
   }, [workout?.id]);
 
   const isActive = workout?.ended_at == null;
+
+  // Re-read the Session and rebuild the blocks (assistant / voice writes).
+  // setData alone is not enough: blocks are only built when the id changes.
+  const refreshWorkout = useCallback(async () => {
+    try {
+      const updated = await getWorkout(id);
+      setData(updated);
+      const ids = (updated.exercises || []).map((we) => we.exercise.id);
+      const missing = ids.filter((exerciseId) => !(exerciseId in weightsRef.current));
+      let map = weightsRef.current;
+      if (missing.length) {
+        const extra = await getLastWeights(missing, updated.id).catch(() => []);
+        map = { ...map, ...lastWeightMap(extra) };
+        setWeights(map);
+      }
+      const next = buildBlocks(updated, map);
+      blocksRef.current = next;
+      setBlocks(next);
+      return updated;
+    } catch {
+      reload();
+      return null;
+    }
+  }, [id, reload, setData]);
+
+  const voice = useVoiceWorkout({
+    workoutId: id,
+    locale: preferredLocale(
+      getAssistantLocale(),
+      typeof navigator !== 'undefined' ? navigator.language : 'it-IT'
+    ),
+    getExerciseNames: () =>
+      blocksRef.current.map((block) => block.exercise?.name).filter(Boolean),
+    onWorkoutChanged: refreshWorkout,
+    onFinished: () => navigate(`/workouts/${id}`, { replace: true }),
+  });
 
   const replaceBlock = (workoutExerciseId, updater) => {
     setBlocks((current) => {
@@ -322,24 +364,14 @@ export default function WorkoutEditorPage() {
       return;
     }
     if (didFinishSession(executeResult)) {
-      try {
-        const updated = await getWorkout(id);
-        setData(updated);
-        if (updated.ended_at) {
-          navigate(`/workouts/${id}`, { replace: true });
-        }
-      } catch {
-        reload();
+      const updated = await refreshWorkout();
+      if (updated?.ended_at) {
+        navigate(`/workouts/${id}`, { replace: true });
       }
       return;
     }
     if (shouldReloadSession(executeResult)) {
-      try {
-        const updated = await getWorkout(id);
-        setData(updated);
-      } catch {
-        reload();
-      }
+      await refreshWorkout();
     }
   };
 
@@ -366,8 +398,10 @@ export default function WorkoutEditorPage() {
         <button
           type="button"
           onClick={() => openAssistant(null)}
+          disabled={!voice.online}
           aria-label="Voice assistant"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          title={voice.online ? 'Voice assistant' : 'Voice assistant needs a connection'}
+          className="inline-flex disabled:pointer-events-none disabled:opacity-40 h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Mic className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -394,6 +428,7 @@ export default function WorkoutEditorPage() {
         </StatusView>
       ) : (
         <>
+          {isActive ? <VoiceWorkoutPanel voice={voice} /> : null}
           <WorkoutForm
             name={name}
             date={date}
@@ -407,7 +442,7 @@ export default function WorkoutEditorPage() {
             onRowCommit={handleRowCommit}
             onRowRemove={handleRowRemove}
             onAddRow={handleAddRow}
-            onAskAssistant={openAssistant}
+            onAskAssistant={voice.online ? openAssistant : undefined}
             onFinish={handleFinish}
             onSaveAsTemplate={() => setSaveOpen(true)}
             isActive={isActive}
