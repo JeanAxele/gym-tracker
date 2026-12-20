@@ -4,13 +4,12 @@
 
 $ErrorActionPreference = 'Stop'
 $hostName = 'gymtracker@ssh-gymtracker.alwaysdata.net'
-$remote = '~/.gym-tracker-deploy.sh'
+$remote = '.gym-tracker-deploy.sh'
 $script = Join-Path $PSScriptRoot 'deploy.sh'
 
-# Upload the local copy (LF endings), then run it with stdin closed so npm/pip
-# cannot swallow script text.
-$body = (Get-Content -Raw $script) -replace "`r`n", "`n"
-$body | ssh -o BatchMode=yes $hostName "cat > $remote"
+# scp copies the bytes as-is (a PowerShell pipe would add a BOM and CRLF).
+# Run with stdin closed so npm/pip cannot read from it.
+scp -q -o BatchMode=yes $script "${hostName}:$remote"
 if ($LASTEXITCODE -ne 0) { throw "Upload failed (exit $LASTEXITCODE)" }
-ssh -o BatchMode=yes $hostName "bash $remote < /dev/null"
+ssh -o BatchMode=yes $hostName "sed -i 's/\r$//' $remote && bash $remote < /dev/null"
 if ($LASTEXITCODE -ne 0) { throw "Deploy failed (exit $LASTEXITCODE)" }
