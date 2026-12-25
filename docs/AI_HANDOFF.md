@@ -56,7 +56,7 @@ first-class concern.
 | Framework | FastAPI 0.115.0 |
 | ORM | SQLAlchemy 2.0.35, **legacy `Column(...)` declarative style** (not `Mapped[]`/`mapped_column`) |
 | Validation | Pydantic 2.9.2 + `pydantic-settings` 2.5.2 |
-| Auth | JWT bearer HS256 via `python-jose`; password hashing via `passlib[bcrypt]` with **`bcrypt` pinned to 4.0.1** (passlib 1.7.4 breaks on bcrypt ≥ 4.1 — do not bump it casually; the reason is documented in `requirements.txt`) |
+| Auth | JWT bearer HS256 via `PyJWT`; password hashing via `passlib[bcrypt]` with **`bcrypt` pinned to 4.0.1** (passlib 1.7.4 breaks on bcrypt ≥ 4.1 — do not bump it casually; the reason is documented in `requirements.txt`) |
 | Server | uvicorn 0.30.6 |
 | Migrations | **Alembic 1.13.3** — baseline `f3f47238398b`, head `0153e917bf85`; `create_all()` removed from startup (see §2.9–§2.13) |
 | Tests | **pytest 8.3.3 + httpx 0.27.2** — isolated temp SQLite, Alembic upgrade + real seeder (`backend/tests/`). Never uses `gym.db`. |

@@ -72,7 +72,7 @@ gym-tracker-app/
   applies the `check_same_thread=False` SQLite-specific arg conditionally, so
   pointing `DATABASE_URL` at PostgreSQL is the only change needed at the code
   level (see "Migration to PostgreSQL" below).
-- **Auth**: JWT bearer tokens via `python-jose`, password hashing via `passlib[bcrypt]`.
+- **Auth**: JWT bearer tokens via `PyJWT`, password hashing via `passlib[bcrypt]`.
   A single `get_current_user` dependency is reused by every protected route.
 - **Seed mechanism**: `app/seed/exercises_seed.py` is the single source of truth for
   the predefined exercise catalog. `app/seed/seeder.py:run_seed(db)` is idempotent
