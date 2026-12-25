@@ -2,7 +2,8 @@
 
 **Data:** 25 dicembre 2026
 **Branch:** `fix/deps-audit` (`main` invariato)
-**Compito:** aggiornare le dipendenze di produzione vulnerabili
+**Compito:** aprire la pull request per l'aggiornamento delle dipendenze di produzione
+**Pull request:** https://github.com/JeanAxele/gym-tracker/pull/4 (aperta verso `main`, non unita)
 
 ## Modifiche
 
