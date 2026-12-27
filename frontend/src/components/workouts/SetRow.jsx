@@ -45,6 +45,7 @@ export default function SetRow({
   onChange,
   onCommit,
   onRemove,
+  onLeave,
   canRemove = true,
   busy = false,
 }) {
@@ -55,7 +56,12 @@ export default function SetRow({
   const error = setRowError(row, tracking);
 
   return (
-    <div className="flex flex-col gap-1">
+    <div
+      className="flex flex-col gap-1"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) onLeave?.();
+      }}
+    >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="w-5 shrink-0 text-center text-sm font-semibold text-muted-foreground">
           {index + 1}

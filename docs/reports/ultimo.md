@@ -19,10 +19,14 @@
 
 "4 per 8" senza altre parole resta ambiguo di proposito: l'app non registra una serie a caso.
 
+## Funzione nuova: timer di recupero
+
+Parte da solo quando finisci una serie, a mano o con "fine serie". Durata predefinita 1:30, modificabile o disattivabile nell'editor. Alla fine vibra, suona e lo mostra. Funziona offline e dopo la riapertura. Limite: a schermo spento il telefono può ritardare o saltare l'avviso.
+
 ## Verifiche
 
 - Backend, frontend e build: passati.
-- Test E2E: 29 su 29 su una copia locale (prima erano 20). Microfono e voce sono simulati.
+- Test E2E: 32 su 32 su una copia locale (prima erano 20). Microfono e voce sono simulati.
 - Non provati: il sito vero, il Galaxy S21 vero, la voce vera.
 
 ## Da controllare
@@ -31,7 +35,6 @@ I dati già salvati non si correggono da soli: controllare le corse con km decim
 
 ## Idee emerse dai test
 
-1. Timer di recupero, anche a voce.
-2. Volume, record e ripetizioni dell'ultima volta.
-3. Confermare con un tocco una serie già pronta da un modello.
-4. Testi dell'app in italiano, come la voce.
+1. Volume, record e ripetizioni dell'ultima volta.
+2. Confermare con un tocco una serie già pronta da un modello.
+3. Testi dell'app in italiano, come la voce.

@@ -17,6 +17,7 @@ export default function ExerciseFieldCard({
   onRowChange,
   onRowCommit,
   onRowRemove,
+  onRowLeave,
   onAddRow,
   onRemoveExercise,
   onAskAssistant,
@@ -81,6 +82,7 @@ export default function ExerciseFieldCard({
             onChange={(patch) => onRowChange(setIndex, patch)}
             onCommit={() => onRowCommit(setIndex)}
             onRemove={() => onRowRemove(setIndex)}
+            onLeave={() => onRowLeave?.(setIndex)}
             canRemove={rows.length > 1 || Boolean(row.set_id)}
           />
         ))}

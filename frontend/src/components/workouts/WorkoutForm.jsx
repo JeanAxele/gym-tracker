@@ -9,6 +9,7 @@ import AppButton from '@/components/ui/AppButton.jsx';
 import ExerciseFieldCard from './ExerciseFieldCard.jsx';
 import ExercisePicker from './ExercisePicker.jsx';
 import { formatPlannedHint } from '@/lib/tracking.js';
+import { formatClock, REST_OPTIONS } from '@/lib/restTimer.js';
 
 const NAME_SUGGESTIONS = [
   'Chest Day',
@@ -35,6 +36,8 @@ export default function WorkoutForm({
   onRowChange,
   onRowCommit,
   onRowRemove,
+  onRowLeave,
+  rest,
   onAddRow,
   onAskAssistant,
   onFinish,
@@ -112,6 +115,23 @@ export default function WorkoutForm({
           <span className="text-xs text-muted-foreground">{exercises.length}</span>
         </div>
 
+        {isActive && rest && (
+          <label className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            Rest timer after each set
+            <select
+              value={rest.length}
+              onChange={(e) => rest.choose(Number(e.target.value))}
+              className="h-11 rounded-lg border border-input bg-background px-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {[...new Set([...REST_OPTIONS, rest.length])].sort((a, b) => a - b).map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds ? formatClock(seconds) : 'Off'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         {exercises.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-10 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -143,6 +163,9 @@ export default function WorkoutForm({
                 }
                 onRowRemove={(setIndex) =>
                   onRowRemove(block.workout_exercise_id, setIndex)
+                }
+                onRowLeave={(setIndex) =>
+                  onRowLeave?.(block.workout_exercise_id, setIndex)
                 }
                 onAddRow={() => onAddRow(block.workout_exercise_id)}
                 onRemoveExercise={() => onRemoveExercise(block.workout_exercise_id)}

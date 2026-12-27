@@ -32,6 +32,8 @@ import WorkoutForm from '@/components/workouts/WorkoutForm.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
 import VoiceWorkoutPanel from '@/components/assistant/VoiceWorkoutPanel.jsx';
+import RestTimerBar from '@/components/workouts/RestTimerBar.jsx';
+import useRestTimer from '@/hooks/useRestTimer.js';
 import useVoiceWorkout from '@/hooks/useVoiceWorkout.js';
 import { preferredLocale } from '@/lib/speech.js';
 import { getAssistantLocale } from '@/utils/storage.js';
@@ -122,6 +124,24 @@ export default function WorkoutEditorPage() {
   }, [workout?.id]);
 
   const isActive = workout?.ended_at == null;
+  const rest = useRestTimer(id);
+  const restedRows = useRef(new Set());
+
+  // A set just typed is done when the focus leaves its row. Once per set: fixing a
+  // number later, or editing a set recorded earlier, must not restart the rest.
+  const handleRowLeave = (workoutExerciseId, setIndex) => {
+    const block = blocksRef.current.find((item) => item.workout_exercise_id === workoutExerciseId);
+    const row = block?.rows[setIndex];
+    if (!isActive || !row || row.clientKey.startsWith('set-') || restedRows.current.has(row.clientKey)) return;
+    if (!touchedRows.current.has(row.clientKey) && !row.set_id) return;
+    const tracking = trackingOf(block.exercise);
+    if (setRowError(row, tracking) || !hasPrimaryValue(row, tracking.primary)) return;
+    restedRows.current.add(row.clientKey);
+    rest.start();
+  };
+
+  const countSets = () =>
+    blocksRef.current.reduce((total, block) => total + block.rows.filter((row) => row.set_id).length, 0);
 
   // Re-read the Session and rebuild the blocks (assistant / voice writes).
   // setData alone is not enough: blocks are only built when the id changes.
@@ -170,8 +190,13 @@ export default function WorkoutEditorPage() {
     ),
     getExerciseNames: () =>
       blocksRef.current.map((block) => block.exercise?.name).filter(Boolean),
-    onWorkoutChanged: refreshWorkout,
+    onWorkoutChanged: async () => {
+      const before = countSets();
+      await refreshWorkout();
+      if (countSets() > before) rest.start(); // "fine serie"
+    },
     onFinished: async () => {
+      rest.stop();
       await refreshWorkout();
       navigate(`/workouts/${id}`, { replace: true });
     },
@@ -377,6 +402,7 @@ export default function WorkoutEditorPage() {
     setServerError(null);
     try {
       const updated = await completeWorkout(id);
+      rest.stop();
       setData(updated);
       navigate(`/workouts/${id}`, { replace: true });
     } catch (err) {
@@ -480,6 +506,8 @@ export default function WorkoutEditorPage() {
             onRowChange={handleRowChange}
             onRowCommit={handleRowCommit}
             onRowRemove={handleRowRemove}
+            onRowLeave={handleRowLeave}
+            rest={rest}
             onAddRow={handleAddRow}
             onAskAssistant={voice.online ? openAssistant : undefined}
             onFinish={handleFinish}
@@ -488,6 +516,7 @@ export default function WorkoutEditorPage() {
             busy={busy}
             serverError={serverError}
           />
+          {isActive && <RestTimerBar rest={rest} />}
           <SaveAsTemplateDialog
             open={saveOpen}
             workoutId={id}
