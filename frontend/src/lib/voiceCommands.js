@@ -108,6 +108,10 @@ const NUMBER_WORDS = new Set([
   'seventy', 'eighty', 'ninety', 'hundred', 'half',
 ]);
 
+// Compounds too: "sessantadue", "ventotto", "centoventi", "sedici".
+const ITALIAN_NUMBER =
+  /^(?:cento\w*|(?:vent|trent|quarant|cinquant|sessant|settant|ottant|novant)(?:[aio]|[aio]?(?:uno|due|tre|quattro|cinque|sei|sette|otto|nove))|(?:tre|quattor|se)dici|dicia(?:ssette|nnove)|diciotto)$/;
+
 const KEYWORD_STEMS = [
   'serie', 'set', 'kg', 'chil', 'kil', 'ripetizion', 'rep', 'aggiung', 'add',
   'stess', 'same', 'altra', 'another', 'peso', 'weight', 'minut', 'second',
@@ -121,7 +125,7 @@ export function looksLikeWorkoutCommand(text, exerciseNames = []) {
   if (!normalized) return false;
   if (/\d/.test(normalized)) return true;
   const words = normalized.split(' ');
-  if (words.some((word) => NUMBER_WORDS.has(word))) return true;
+  if (words.some((word) => NUMBER_WORDS.has(word) || ITALIAN_NUMBER.test(word))) return true;
   if (words.some((word) => KEYWORD_STEMS.some((stem) => word.startsWith(stem)))) return true;
   return exerciseNames.some((name) => {
     const n = normalizeUtterance(name);

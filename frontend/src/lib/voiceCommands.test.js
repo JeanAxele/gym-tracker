@@ -44,6 +44,9 @@ describe('voice local commands', () => {
   it('keyword gate keeps workout phrases and drops chatter', () => {
     expect(looksLikeWorkoutCommand('panca piana 3 serie da 10 a 60 kg')).toBe(true);
     expect(looksLikeWorkoutCommand('dieci a sessanta')).toBe(true);
+    expect(looksLikeWorkoutCommand('panca sedici')).toBe(true);
+    expect(looksLikeWorkoutCommand('squat centoventi')).toBe(true);
+    expect(looksLikeWorkoutCommand('settantacinque')).toBe(true);
     expect(looksLikeWorkoutCommand('aggiungi squat')).toBe(true);
     expect(looksLikeWorkoutCommand('stesso peso')).toBe(true);
     expect(looksLikeWorkoutCommand('cinque chili in più')).toBe(true);
