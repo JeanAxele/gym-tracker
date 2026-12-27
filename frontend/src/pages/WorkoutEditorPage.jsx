@@ -19,6 +19,7 @@ import {
   emptyDraftRow,
   hasPrimaryValue,
   lastWeightMap,
+  setRowError,
   shouldPersistSet,
   rowsForWorkoutExercise,
   setWritePayload,
@@ -187,16 +188,30 @@ export default function WorkoutEditorPage() {
       setServerError('Workout name is required');
       return false;
     }
+    if (!date) {
+      setServerError('Date is required');
+      return false;
+    }
+    setServerError(null);
     if (trimmed === workout.name && date === toDateInputValue(workout.date)) return true;
     try {
-      setServerError(null);
       await patchWorkout(id, { name: trimmed, date });
+      // Keep the baseline current, or changing back to the first value looks like no change.
+      setData((current) => ({ ...current, name: trimmed, date }));
       return true;
     } catch (err) {
       setServerError(err?.message || 'Could not save name or date.');
       return false;
     }
   };
+
+  // Save the name shortly after typing stops: on a phone the app is often closed or
+  // locked without the field ever losing focus.
+  useEffect(() => {
+    if (!workout || !name.trim() || name.trim() === workout.name) return undefined;
+    const timer = window.setTimeout(() => void handleMetaBlur(), 600);
+    return () => window.clearTimeout(timer);
+  }, [name]);
 
   const handleAddExercise = async (exercise) => {
     setBusy(true);
@@ -248,11 +263,15 @@ export default function WorkoutEditorPage() {
     const row = block?.rows[setIndex];
     if (!row) return Promise.resolve(true);
     const tracking = trackingOf(block.exercise);
+    if (setRowError(row, tracking)) return Promise.resolve(false); // shown in the row
     if (!shouldPersistSet(row, tracking)) return Promise.resolve(true);
 
-    const primaryOk = hasPrimaryValue(row, tracking.primary);
-    const payload = primaryOk ? setWritePayload(row, tracking) : { weight_kg: Number(row.weight_kg) };
     const key = row.clientKey;
+    const recorded = Boolean(row.set_id ?? draftIds.current.get(key));
+    const primaryOk = hasPrimaryValue(row, tracking.primary);
+    const payload = primaryOk
+      ? setWritePayload(row, tracking, { recorded })
+      : { weight_kg: Number(row.weight_kg) };
     const signature = JSON.stringify(payload);
     if (lastWrites.current.get(key) === signature) return pendingWrites.current.get(key) ?? Promise.resolve(true);
     lastWrites.current.set(key, signature);
@@ -340,6 +359,13 @@ export default function WorkoutEditorPage() {
   };
 
   const handleFinish = async () => {
+    const invalid = blocksRef.current.find((block) =>
+      block.rows.some((row) => setRowError(row, trackingOf(block.exercise)))
+    );
+    if (invalid) {
+      setServerError(`Fix the highlighted set of ${invalid.exercise.name} before finishing.`);
+      return;
+    }
     if (!(await Promise.all(pendingWrites.current.values())).every(Boolean)) return;
     const metaOk = await handleMetaBlur();
     if (!metaOk) return;
