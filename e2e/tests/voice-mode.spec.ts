@@ -67,6 +67,9 @@ test('voice mode: plan, log, undo, ignore chatter, finish', async ({ page, api }
     await say(page, 'fine allenamento');
     await heard('Allenamento chiuso');
     expect((await api.findWorkout(name))?.ended_at).not.toBeNull();
+    // The summary opens by itself, already showing the workout.
+    await expect(page.getByText('Completed')).toBeVisible();
+    await expect(page.getByText('Loading workout')).toHaveCount(0);
     await snap(page, testInfo, 'voice-03-finished');
   });
 });
