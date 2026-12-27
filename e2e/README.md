@@ -1,0 +1,59 @@
+# Gym Tracker E2E agent
+
+Playwright (TypeScript) suite that drives the deployed app like a gym user on a **Galaxy S21**
+(360x800, DPR 3, Android Chrome user agent, touch). It never touches `frontend/` or `backend/`.
+
+## Setup
+
+```bash
+cd e2e
+npm ci
+npm run install:browsers
+cp .env.example .env   # then fill in the dedicated test account
+```
+
+| Variable        | Meaning                                                   |
+| --------------- | --------------------------------------------------------- |
+| `E2E_EMAIL`     | Dedicated test user. **Never a real account.**            |
+| `E2E_PASSWORD`  | Its password.                                             |
+| `E2E_BASE_URL`  | Target (default `https://gymtracker.alwaysdata.net`).     |
+
+The account must already exist (the suite never registers users). Missing or wrong credentials
+fail the run immediately in `global-setup.ts`.
+
+## Run
+
+```bash
+npm test                 # whole suite
+npm run test:main        # the full gym-session scenario only
+npm run report           # open the HTML report
+```
+
+Video, screenshots and a trace are recorded for **every** test (pass or fail) in `test-results/`,
+and the HTML report goes to `playwright-report/`.
+
+## Specs
+
+| Spec                      | What it covers                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| `gym-session.spec.ts`     | Login, start workout, add exercises, log sets, edit weight, delete set, offline, sync, finish |
+| `auth.spec.ts`            | Bad password, form validation, password toggle, route guard, session reload, logout       |
+| `workout-lifecycle.spec.ts` | Add/remove exercise, rename, history list, delete (and cancel delete)                   |
+| `templates.spec.ts`       | Save workout as template, start from it, delete template                                  |
+| `offline-first.spec.ts`   | Whole workout created/finished offline then synced, offline reload, sync indicator        |
+| `exercise-picker.spec.ts` | Search, empty state, "Added" marker, touch target sizes                                   |
+| `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
+
+## Test data hygiene
+
+Everything the suite creates is named `E2E <label> <id>`. After every test, and again before the
+run starts, only records whose name begins with `E2E ` are deleted through the API. Anything else
+on the account is left alone.
+
+Tests run serially (one worker) because they share one account.
+
+## CI
+
+`.github/workflows/e2e.yml` runs daily at 06:00 UTC (and on demand) against production.
+Add the repository secrets `E2E_EMAIL` and `E2E_PASSWORD`. The report and the video/trace folder
+are uploaded as artifacts (14 days).

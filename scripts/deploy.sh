@@ -17,6 +17,8 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-$HOME/gym-tracker}"
 BRANCH="${BRANCH:-main}"
+# Exact commit to publish. auto-deploy.sh sets it (tested commit, or the old one on rollback).
+REF="${DEPLOY_REF:-origin/$BRANCH}"
 DB_FILE="${DB_FILE:-$HOME/gym-data/gym.db}"
 TOKEN_FILE="${ALWAYSDATA_TOKEN_FILE:-$HOME/.config/alwaysdata/token}"
 ACCOUNT="${ALWAYSDATA_ACCOUNT:-$(whoami)}"
@@ -36,9 +38,9 @@ fi
 git fetch --prune origin
 # Files created by hand on the server and later committed (e.g. backend/site_entry.py)
 # block the checkout as "untracked would be overwritten": drop them only if identical.
-for f in $(git diff --name-only HEAD "origin/$BRANCH" --diff-filter=A); do
+for f in $(git diff --name-only HEAD "$REF" --diff-filter=A); do
   if [ -f "$f" ] && ! git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
-    if git show "origin/$BRANCH:$f" | cmp -s - "$f"; then
+    if git show "$REF:$f" | cmp -s - "$f"; then
       rm "$f"
     else
       echo "Untracked $f differs from the repo version, aborting." >&2
@@ -46,7 +48,7 @@ for f in $(git diff --name-only HEAD "origin/$BRANCH" --diff-filter=A); do
     fi
   fi
 done
-git checkout -q -B "$BRANCH" "origin/$BRANCH"
+git checkout -q -B "$BRANCH" "$REF"
 git log --oneline -1
 
 step "backend: dependencies"
@@ -73,6 +75,7 @@ cd frontend
 npm ci --no-audit --no-fund --loglevel=error
 rm -rf dist-next
 VITE_API_BASE_URL=/api npx vite build --outDir dist-next --emptyOutDir --logLevel warn
+printf '{"commit":"%s"}\n' "$(git rev-parse HEAD)" > dist-next/version.json  # public: which commit is live
 test -f dist-next/index.html && test -f dist-next/sw.js
 rm -rf dist-old
 [ -d dist ] && mv dist dist-old
