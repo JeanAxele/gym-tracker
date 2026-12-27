@@ -17,6 +17,7 @@ export default function SyncStatus() {
   useEffect(() => {
     let active = true;
     let provisioning = false;
+    let retryAt = 0; // 0 = nothing to retry
     const readPending = () => {
       void workoutSyncState().then((rows) => {
         if (active) setPending(rows);
@@ -28,12 +29,16 @@ export default function SyncStatus() {
     const provision = () => {
       if (!navigator.onLine || provisioning) return;
       provisioning = true;
+      retryAt = 0;
       void provisionWorkouts().then(() => {
         if (active) setSetup('ready');
       }).catch((error) => {
         if (!active) return;
         setSetup('waiting');
         if (error.status === 401) setExpired(true);
+        // The phone can report "online" on a dead connection (weak gym Wi-Fi). No
+        // "online" event will follow when it starts working, so try again here.
+        else retryAt = Date.now() + 15_000;
       }).finally(() => { provisioning = false; });
     };
     const onConnection = () => {
@@ -54,6 +59,7 @@ export default function SyncStatus() {
     const timer = window.setInterval(() => {
       readPending();
       sync();
+      if (retryAt && Date.now() >= retryAt) provision();
     }, expired ? 30_000 : 3000);
     window.addEventListener('online', onConnection);
     window.addEventListener('offline', onConnection);

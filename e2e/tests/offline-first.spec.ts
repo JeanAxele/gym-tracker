@@ -75,4 +75,13 @@ test.describe('offline-first workouts', () => {
     await waitForSyncIdle(page, 45_000);
     await expect(syncStatus(page)).toHaveCount(0);
   });
+
+  test('recovers by itself when the phone says "online" but the network is dead', async ({ app: page }) => {
+    await waitForSyncIdle(page);
+    await page.route('**/api/**', (route) => route.abort());
+    await page.reload();
+    await expect(syncStatus(page)).toContainText('waiting for the server');
+    await page.unroute('**/api/**');
+    await waitForSyncIdle(page, 30_000);
+  });
 });
