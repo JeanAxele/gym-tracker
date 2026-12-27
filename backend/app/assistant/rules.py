@@ -13,6 +13,8 @@ status "unknown" with a spoken-friendly message (the LLM may still try).
 Covered:
   - "panca piana 3 serie da 10 a 60 kg", "squat 3x8 a 100", "3 serie da 12"
   - "panca 10 a 60", "60 kg per 10", "trazioni 8 ripetizioni", "plank 60 secondi"
+  - "10 ripetizioni di panca a 60 chili", "3 serie di panca da 10 a 60"
+  - "plank 3 serie da un minuto e mezzo", "corsa 5 chilometri"
   - "aggiungi stacco da terra"
   - "altra serie", "stesso peso", "8 con lo stesso peso", "5 chili in più"
   - "fine allenamento"
@@ -120,6 +122,8 @@ _UNITS = {
     "serie": "sets", "set": "sets", "sets": "sets",
     "secondi": "sec", "secondo": "sec", "sec": "sec", "seconds": "sec", "second": "sec",
     "minuti": "min", "minuto": "min", "min": "min", "minutes": "min", "minute": "min",
+    "km": "km", "chilometri": "km", "chilometro": "km", "kilometers": "km", "kilometer": "km",
+    "metri": "meters", "metro": "meters", "meters": "meters", "meter": "meters",
 }
 
 _IT_UNITS = {
@@ -206,7 +210,19 @@ def normalize_utterance(text: str) -> str:
         else:
             out.append(_UNITS.get(word, word))
         i += 1
-    return " ".join(out)
+    return _join_split_measures(" ".join(out))
+
+
+def _join_split_measures(s: str) -> str:
+    """One measure said in two parts: "1 min e mezzo" → "90 sec", "2 kg e mezzo" → "2.5 kg"."""
+    s = re.sub(r"\bmezzo min\b", "30 sec", s)
+    s = re.sub(r"\b(\d+) (kg|km) e mezzo\b", r"\1.5 \2", s)
+    s = re.sub(r"\b(\d+) min e mezzo\b", lambda m: f"{int(m[1]) * 60 + 30} sec", s)
+    return re.sub(
+        r"\b(\d+) min (?:e )?([1-5]?\d)(?: sec\b|$)",
+        lambda m: f"{int(m[1]) * 60 + int(m[2])} sec",
+        s,
+    )
 
 
 def _phrase_key(text: str) -> str:
@@ -324,11 +340,37 @@ _MULTI = re.compile(
 _SINGLE = re.compile(
     rf"^(?P<ex>.*?)\s*(?P<reps>{_INT})(?: reps)? {_WEIGHT_SEP} (?P<w>{_NUM})(?: kg)?$"
 )
+# "squat 4 per 8": 4x8, or 4 reps at 8 kg? Never log a guess.
+_SETS_BY_REPS = re.compile(rf"{_INT} (?:per|for) {_NUM}$")
 _WEIGHT_FIRST = re.compile(
     rf"^(?P<ex>.*?)\s*(?P<w>{_NUM}) kg (?:per|x|for|da) (?P<reps>{_INT})(?: reps)?$"
 )
+# "3 serie di panca da 10 a 60", "3 serie da 10 di panca a 60"
+_MULTI_NAMED = re.compile(
+    rf"^(?P<n>{_INT}) sets (?:di|of) (?P<ex>\D+?) (?:da|di|of|x|per) (?P<reps>{_INT})(?: reps)?"
+    rf"(?: {_WEIGHT_SEP} (?P<w>{_NUM})(?: kg)?)?$"
+)
+_MULTI_NAMED_LAST = re.compile(
+    rf"^(?P<n>{_INT}) sets (?:da|di|of|x|per) (?P<reps>{_INT})(?: reps)? (?:di|of) (?P<ex>\D+?)"
+    rf"(?: (?:a|con|at|with) (?P<w>{_NUM})(?: kg)?)?$"
+)
+# "10 ripetizioni di panca a 60"
+_SINGLE_NAMED = re.compile(
+    rf"^(?P<reps>{_INT}) reps (?:di|of) (?P<ex>\D+?)(?: (?:a|con|at|with) (?P<w>{_NUM})(?: kg)?)?$"
+)
+# Both units said: "60 chili 10 ripetizioni", "panca 10 ripetizioni 60 chili", "4x8 100 kg"
+_UNITS_WEIGHT_FIRST = re.compile(rf"^(?P<ex>.*?)\s*(?P<w>{_NUM}) kg (?P<reps>{_INT}) reps$")
+_UNITS_REPS_FIRST = re.compile(rf"^(?P<ex>.*?)\s*(?P<reps>{_INT}) reps (?P<w>{_NUM}) kg$")
+_MULTI_KG = re.compile(
+    rf"^(?P<ex>.*?)\s*(?P<n>{_INT}) (?:sets(?: (?:da|di|of|x|per))?|x|by) "
+    rf"(?P<reps>{_INT})(?: reps)? (?P<w>{_NUM}) kg$"
+)
+_MULTI_MEASURE = re.compile(
+    rf"^(?P<ex>.*?)\s*(?P<n>{_INT}) (?:sets(?: (?:da|di|of|x|per))?|x|by) "
+    rf"(?P<v>{_NUM}) (?P<unit>sec|min|km|meters)(?: (?:a|con|at|with) (?P<w>{_NUM})(?: kg)?)?$"
+)
 _REPS_ONLY = re.compile(rf"^(?P<ex>.*?)\s*(?P<reps>{_INT}) reps$")
-_DURATION = re.compile(rf"^(?P<ex>.*?)\s*(?P<v>{_NUM}) (?P<unit>sec|min)$")
+_DURATION = re.compile(rf"^(?P<ex>.*?)\s*(?P<v>{_NUM}) (?P<unit>sec|min|km|meters)$")
 
 
 def _dec(value: Optional[str]) -> Optional[Decimal]:
@@ -386,14 +428,26 @@ class RuleBasedProvider:
             intent.weight_delta_kg = amount
             return _ready(intent)
 
-        m = _MULTI.match(s)
+        spoken = _PREFIX.sub("", s)  # "ho fatto 10 ripetizioni di panca"
+        for pattern in (_MULTI, _MULTI_KG, _MULTI_NAMED, _MULTI_NAMED_LAST):
+            m = pattern.match(spoken)
+            if m and 1 <= int(m["n"]) <= MAX_SETS_PER_PHRASE:
+                return _sets(
+                    matcher, context, m["ex"], int(m["n"]), reps=int(m["reps"]), weight=_dec(m["w"])
+                )
+
+        m = _MULTI_MEASURE.match(spoken)
         if m and 1 <= int(m["n"]) <= MAX_SETS_PER_PHRASE:
             return _sets(
-                matcher, context, m["ex"], int(m["n"]), reps=int(m["reps"]), weight=_dec(m["w"])
+                matcher, context, m["ex"], int(m["n"]), weight=_dec(m["w"]), **_measure(m)
             )
 
-        for pattern in (_SINGLE, _WEIGHT_FIRST):
-            m = pattern.match(s)
+        for pattern in (
+            _SINGLE_NAMED, _UNITS_WEIGHT_FIRST, _UNITS_REPS_FIRST, _SINGLE, _WEIGHT_FIRST
+        ):
+            m = pattern.match(spoken)
+            if m and pattern is _SINGLE and _SETS_BY_REPS.search(spoken):
+                return None
             if m:
                 return _sets(
                     matcher, context, m["ex"], 1, reps=int(m["reps"]), weight=_dec(m["w"])
@@ -405,13 +459,20 @@ class RuleBasedProvider:
 
         m = _DURATION.match(s)
         if m:
-            value = _dec(m["v"])
-            if value is None:
-                return None
-            seconds = int(value * 60) if m["unit"] == "min" else int(value)
-            return _sets(matcher, context, m["ex"], 1, duration=seconds)
+            return _sets(matcher, context, m["ex"], 1, **_measure(m))
 
         return None
+
+
+def _measure(m: re.Match) -> dict[str, int]:
+    """Duration in seconds or distance in meters, from the `v` and `unit` groups."""
+    field, factor = {
+        "sec": ("duration", 1),
+        "min": ("duration", 60),
+        "meters": ("distance", 1),
+        "km": ("distance", 1000),
+    }[m["unit"]]
+    return {field: int(Decimal(m["v"]) * factor)}
 
 
 def _ready(*intents: ProviderIntent) -> ProviderInterpretation:
@@ -442,16 +503,17 @@ def _sets(
     reps: Optional[int] = None,
     weight: Optional[Decimal] = None,
     duration: Optional[int] = None,
+    distance: Optional[int] = None,
 ) -> Optional[ProviderInterpretation]:
     phrase = _PREFIX.sub("", phrase.strip()).strip()
-    if re.search(r"\d|\b(?:sets|reps|kg|sec|min|x)\b", phrase):
+    if re.search(r"\d|\b(?:sets|reps|kg|sec|min|km|meters|x)\b", phrase):
         return None  # leftover numbers/units: the phrase did not really fit the pattern
     name: Optional[str] = None
     if phrase:
         name = matcher.match(phrase)
         if name is None:
             return _not_found(phrase, context)
-    if reps is not None and reps <= 0:
+    if any(value is not None and value <= 0 for value in (reps, duration, distance)):
         return None
     intents: list[ProviderIntent] = []
     if name and matcher.has_session and not matcher.on_session(name):
@@ -464,6 +526,7 @@ def _sets(
                 reps=reps,
                 weight_kg=weight,
                 duration_seconds=duration,
+                distance_meters=distance,
             )
         )
     return _ready(*intents)
