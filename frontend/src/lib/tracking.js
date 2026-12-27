@@ -42,8 +42,38 @@ export function isArchivedExercise(exercise) {
   return exercise?.is_active === false;
 }
 
-export function setWritePayload(row, tracking) {
+// Same limits as the backend. Checked here because a value the server rejects would
+// be accepted locally and then block the sync of the whole workout.
+export function setRowError(row, tracking) {
+  const has = (value) => value !== '' && value != null;
+  if (showsField(tracking, 'reps') && has(row.reps)) {
+    const reps = Number(row.reps);
+    if (!Number.isInteger(reps) || reps < 1 || reps > 9999) {
+      return 'Reps must be a whole number from 1 to 9999.';
+    }
+  }
+  if (showsField(tracking, 'duration') && has(row.duration_seconds)
+      && !Number.isInteger(Number(row.duration_seconds))) {
+    return 'Time must be in whole seconds.';
+  }
+  if (has(row.weight_kg)) {
+    const weight = Number(row.weight_kg);
+    if (!(weight >= 0 && weight < 10000) || Number(weight.toFixed(2)) !== weight) {
+      return 'Weight must be from 0 to 9999.99 kg, with up to 2 decimals.';
+    }
+  }
+  return null;
+}
+
+// `recorded`: the Set already exists, so an emptied optional field must be sent as
+// null. Leaving it out would keep the old value.
+export function setWritePayload(row, tracking, { recorded = false } = {}) {
   const payload = {};
+  if (recorded) {
+    const fields = { reps: 'reps', duration: 'duration_seconds', distance: 'distance_meters' };
+    for (const type of tracking.secondaries) payload[fields[type]] = null;
+    payload.weight_kg = null;
+  }
   const applyMetric = (type) => {
     if (type === 'reps' && row.reps !== '' && row.reps != null) {
       payload.reps = Number(row.reps);

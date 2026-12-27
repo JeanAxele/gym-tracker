@@ -3,13 +3,8 @@
 
 import { Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
-import {
-  kmInputToMeters,
-  metersToKmInput,
-  partsToSeconds,
-  secondsToParts,
-} from '@/utils/format.js';
-import { showsField } from '@/lib/tracking.js';
+import { useDurationDraft, useKmDraft } from '@/hooks/useMetricDraft.js';
+import { setRowError, showsField } from '@/lib/tracking.js';
 
 const fieldClass =
           'h-11 w-full min-w-[3.25rem] rounded-lg border bg-background px-2 text-center text-base text-foreground ' +
@@ -53,10 +48,11 @@ export default function SetRow({
   canRemove = true,
   busy = false,
 }) {
-  const duration = secondsToParts(row.duration_seconds);
-  const setDuration = (minutes, seconds) => {
-    onChange({ duration_seconds: partsToSeconds(minutes, seconds) ?? '' });
-  };
+  const duration = useDurationDraft(row.duration_seconds, (duration_seconds) =>
+    onChange({ duration_seconds })
+  );
+  const km = useKmDraft(row.distance_meters, (distance_meters) => onChange({ distance_meters }));
+  const error = setRowError(row, tracking);
 
   return (
     <div className="flex flex-col gap-1">
@@ -83,16 +79,22 @@ export default function SetRow({
               value={duration.minutes}
               min="0"
               placeholder="min"
-              onChange={(minutes) => setDuration(minutes, duration.seconds)}
-              onCommit={onCommit}
+              onChange={(minutes) => duration.change('minutes', minutes)}
+              onCommit={() => {
+                duration.settle();
+                onCommit();
+              }}
             />
             <NumberField
               label={`Set ${index + 1} seconds`}
               value={duration.seconds}
               min="0"
               placeholder="sec"
-              onChange={(seconds) => setDuration(duration.minutes, seconds)}
-              onCommit={onCommit}
+              onChange={(seconds) => duration.change('seconds', seconds)}
+              onCommit={() => {
+                duration.settle();
+                onCommit();
+              }}
             />
           </div>
         )}
@@ -100,15 +102,16 @@ export default function SetRow({
         {showsField(tracking, 'distance') && (
           <NumberField
             label={`Set ${index + 1} distance (km)`}
-            value={metersToKmInput(row.distance_meters)}
+            value={km.value}
             min="0"
             step="0.01"
             inputMode="decimal"
             placeholder="km"
-            onChange={(km) =>
-              onChange({ distance_meters: kmInputToMeters(km) ?? '' })
-            }
-            onCommit={onCommit}
+            onChange={km.change}
+            onCommit={() => {
+              km.settle();
+              onCommit();
+            }}
           />
         )}
 
@@ -133,6 +136,11 @@ export default function SetRow({
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+      {error && (
+        <p role="alert" className="pl-7 text-xs font-medium text-destructive">
+          {error} Not saved.
+        </p>
+      )}
     </div>
   );
 }

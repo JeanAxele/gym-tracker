@@ -63,6 +63,7 @@ export default function WorkoutForm({
           <AppInput
             label="Workout name"
             placeholder="e.g. Push Day"
+            maxLength={120}
             autoComplete="off"
             value={name}
             onChange={(e) => onNameChange(e.target.value)}

@@ -10,6 +10,7 @@ import {
   isArchivedExercise,
   lastWeightMap,
   recordedRowFromSet,
+  setRowError,
   rowsForWorkoutExercise,
   setWritePayload,
   shouldDeleteSetViaApi,
@@ -86,6 +87,32 @@ describe('payloads and conversions', () => {
         tracking
       )
     ).toEqual({ reps: 8 });
+  });
+
+  it('sends null for an optional field emptied on a recorded set', () => {
+    const tracking = { primary: 'reps', secondaries: ['duration'] };
+    expect(
+      setWritePayload({ set_id: 5, reps: 8, weight_kg: '', duration_seconds: '' }, tracking, {
+        recorded: true,
+      })
+    ).toEqual({ reps: 8, weight_kg: null, duration_seconds: null });
+  });
+
+  it('flags the values the server would reject, and only those', () => {
+    const tracking = trackingOf(repsExercise);
+    for (const row of [
+      { reps: '10.5' }, { reps: '-1' }, { reps: '99999999999' },
+      { reps: 8, weight_kg: '-5' }, { reps: 8, weight_kg: '62.555' }, { reps: 8, weight_kg: '10000' },
+    ]) {
+      expect(setRowError(row, tracking), JSON.stringify(row)).toBeTruthy();
+    }
+    for (const row of [
+      { reps: '', weight_kg: '' }, { reps: '10', weight_kg: '62.5' }, { reps: 1, weight_kg: 0 },
+      { reps: 9999, weight_kg: '9999.99' }, { reps: 5, weight_kg: '1.15' }, { reps: 5, weight_kg: '4.35' },
+    ]) {
+      expect(setRowError(row, tracking), JSON.stringify(row)).toBeNull();
+    }
+    expect(setRowError({ duration_seconds: 1.5 }, trackingOf(durationExercise))).toBeTruthy();
   });
 
   it('converts duration parts to seconds and distance km to meters', () => {

@@ -5,6 +5,8 @@ export interface ApiSet {
   id: number;
   reps: number | null;
   weight_kg: number | null;
+  duration_seconds: number | null;
+  distance_meters: number | null;
   order_index?: number;
 }
 export interface ApiWorkoutExercise {
