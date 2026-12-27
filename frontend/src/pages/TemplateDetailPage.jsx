@@ -123,7 +123,7 @@ export default function TemplateDetailPage() {
       ) : (
         <>
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-bold tracking-tight">{template.name}</h1>
+            <h1 className="break-words text-2xl font-bold tracking-tight">{template.name}</h1>
             <p className="text-sm text-muted-foreground">
               {template.is_global ? 'Global template' : 'My template'}
             </p>

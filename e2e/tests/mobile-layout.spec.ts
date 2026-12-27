@@ -1,5 +1,5 @@
 import { test, expect, snap } from '../fixtures';
-import { addExercise, startWorkout, waitForSyncIdle } from '../helpers/app';
+import { addExercise, login, startWorkout, waitForSyncIdle } from '../helpers/app';
 import { testName } from '../helpers/env';
 
 async function expectNoHorizontalScroll(page: import('@playwright/test').Page, where: string) {
@@ -42,5 +42,30 @@ test.describe('Galaxy S21 layout (360x800)', () => {
     expect(box!.x + box!.width, 'weight input inside viewport').toBeLessThanOrEqual(360);
     await page.getByRole('button', { name: 'Finish Workout' }).scrollIntoViewIfNeeded();
     await snap(page, testInfo, 'editor-360');
+  });
+
+  test('long names never push the buttons off the screen', async ({ page, api }) => {
+    await page.route('**/api/auth/me', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.data.email = 'averyveryverylongnameandsurname1990@example.com';
+      await route.fulfill({ response, json: body });
+    });
+    await login(page);
+    await waitForSyncIdle(page);
+    const name = `${testName('Long')} ${'x'.repeat(60)}`;
+    await startWorkout(page, name);
+    // An overflowing page makes the mobile viewport wider than the screen.
+    const width = () => page.evaluate(() => Math.max(innerWidth, document.documentElement.scrollWidth));
+    await page.getByRole('button', { name: 'Finish Workout' }).tap();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    expect(await width(), 'detail').toBe(360);
+    await waitForSyncIdle(page);
+    await page.getByRole('button', { name: 'Back to home' }).tap();
+    await expect(page.getByText(name)).toBeVisible();
+    expect(await width(), 'home').toBe(360);
+    const box = await page.getByRole('link', { name: 'New workout' }).first().boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+    void api;
   });
 });

@@ -156,7 +156,7 @@ export default function WorkoutDetailPage() {
         <>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{workout.name}</h1>
+              <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight">{workout.name}</h1>
               <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {isActive ? 'Active' : 'Completed'}
               </span>
