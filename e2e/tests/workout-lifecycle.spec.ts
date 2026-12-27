@@ -73,6 +73,22 @@ test.describe('workout lifecycle', () => {
   });
 });
 
+test('the last weight is suggested as soon as an exercise is added', async ({ app: page }) => {
+  await waitForSyncIdle(page);
+  await startWorkout(page, testName('Last time'));
+  await addExercise(page, 'Face Pull');
+  await fillSet(page, 1, { reps: 12, weight: 27.5 });
+  await page.getByRole('button', { name: 'Finish Workout' }).tap();
+  await expect(page.getByText('Completed')).toBeVisible();
+  await waitForSyncIdle(page);
+
+  await startWorkout(page, testName('This time'));
+  await waitForSyncIdle(page);
+  await addExercise(page, 'Face Pull');
+  await expect(page.getByLabel('Set 1 weight (kg)')).toHaveValue('27.5');
+  await expect(page.getByLabel('Set 1 reps')).toHaveValue('');
+});
+
 test.describe('workout name and date', () => {
   const nameField = (page: import('@playwright/test').Page) => page.getByLabel('Workout name', { exact: true });
 

@@ -86,6 +86,21 @@ export default function WorkoutEditorPage() {
   const weightsRef = useRef({});
   weightsRef.current = weights;
 
+  // Prefill the last weight used, only in rows the user has not touched yet.
+  const suggestWeights = (map) => {
+    setWeights((current) => ({ ...current, ...map }));
+    const next = blocksRef.current.map((block) => ({
+      ...block,
+      rows: block.rows.map((row) => {
+        const suggested = map[block.exercise.id];
+        if (row.set_id || touchedRows.current.has(row.clientKey) || suggested == null) return row;
+        return { ...row, weight_kg: suggested };
+      }),
+    }));
+    blocksRef.current = next;
+    setBlocks(next);
+  };
+
   useEffect(() => {
     if (!workout) return undefined;
     setName(workout.name);
@@ -99,18 +114,7 @@ export default function WorkoutEditorPage() {
     const ids = (workout.exercises || []).map((we) => we.exercise.id);
     getLastWeights(ids, workout.id).then((rows) => {
       if (cancelled) return;
-      const map = lastWeightMap(rows);
-      setWeights(map);
-      const next = blocksRef.current.map((block) => ({
-        ...block,
-        rows: block.rows.map((row) => {
-          const suggested = map[block.exercise.id];
-          if (row.set_id || touchedRows.current.has(row.clientKey) || suggested == null) return row;
-          return { ...row, weight_kg: suggested };
-        }),
-      }));
-      blocksRef.current = next;
-      setBlocks(next);
+      suggestWeights(lastWeightMap(rows));
     }).catch(() => {});
     return () => {
       cancelled = true;
@@ -222,7 +226,7 @@ export default function WorkoutEditorPage() {
       blocksRef.current = next;
       setBlocks(next);
       void getLastWeights([exercise.id], id)
-        .then((rows) => setWeights((current) => ({ ...current, ...lastWeightMap(rows) })))
+        .then((rows) => suggestWeights(lastWeightMap(rows)))
         .catch(() => {});
     } catch (err) {
       setServerError(err?.message || 'Could not add the exercise.');
