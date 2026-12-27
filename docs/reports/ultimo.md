@@ -1,29 +1,24 @@
 # Ultimo riepilogo
 
-**Data:** 25 dicembre 2026
-**Branch:** `fix/deps-audit` (`main` invariato)
-**Compito:** aprire la pull request per l'aggiornamento delle dipendenze di produzione
-**Pull request:** https://github.com/JeanAxele/gym-tracker/pull/4 (aperta verso `main`, non unita)
+**Data:** 27 dicembre 2026
+**Branch:** `feat/autopilot`
+**Compito:** sviluppo, test e deploy senza passaggi manuali
 
 ## Modifiche
 
-| Commit | Contenuto |
-|---|---|
-| `0783a15` | axios 1.23.0, follow-redirects 1.16.3, form-data 4.0.7, react-router 6.30.6 |
-| `c23f08e` | react-router-dom 7.18.8, senza modifiche al codice dell'app |
-| `8aacad1` | `python-jose` sostituita con PyJWT 2.15.1, più i test in `backend/tests/test_tokens.py` |
-
-`python-jose` è stata sostituita e non aggiornata perché anche l'ultima versione ha avvisi senza correzione. I token restano HS256 con gli stessi campi.
+- `scripts/auto-deploy.sh`: gira sul server ogni 5 minuti. Pubblica un nuovo commit di `main` solo se i controlli `backend`, `frontend` ed `e2e` sono verdi. Prima copia il database. Se qualcosa fallisce, torna alla versione precedente.
+- `scripts/deploy.sh`: accetta un commit preciso e scrive `/version.json` con la versione online.
+- `e2e/`: test in un browser con lo schermo del Galaxy S21, ora anche per la modalita vocale.
+- `.github/workflows/ci.yml`: i test E2E girano a ogni push su un server e un database usa e getta.
+- `.github/workflows/e2e.yml`: il test sul sito vero parte solo a mano.
 
 ## Verifiche
 
-- Test backend e frontend, build e sync offline: passati.
-- Navigazione con react-router 7: provata sulla build in Firefox headless, anche a server spenti.
-- Token emessi prima del cambio: ancora validi. Funziona anche il rollback.
-- Token scaduti, manomessi o firmati in altro modo: rifiutati con 401.
-- CI su GitHub: verde su tutti e tre i commit.
+- 20 test E2E su 20 passati su una copia locale. Microfono e voce sono simulati.
+- Auto-deploy provato su un server finto: controlli in corso, rossi o mancanti, pausa, build rotta, sito giu dopo una migrazione. Dati intatti in tutti i casi.
+- Non ancora provati: il nuovo job `e2e` su GitHub e lo script sul server vero.
 
-## Da fare
+## Comandi sul server
 
-- Completare l'aggiornamento delle altre dipendenze, backend e frontend.
-- Prima del deploy, controllare che `JWT_SECRET` sia di almeno 32 byte. Se cambia, tutti dovranno rifare il login.
+- Pausa: `touch ~/gym-data/auto-deploy/paused` (per riprendere, cancellare il file)
+- Registro: `~/gym-data/auto-deploy/log`
