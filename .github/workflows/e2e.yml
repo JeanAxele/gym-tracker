@@ -1,8 +1,8 @@
 name: E2E (production, Galaxy S21)
 
 on:
-  schedule:
-    - cron: "0 6 * * *" # daily, 06:00 UTC
+  # Manual only: ci.yml already runs this suite on every push, without touching
+  # the live site. This one needs the E2E_EMAIL / E2E_PASSWORD secrets.
   workflow_dispatch:
     inputs:
       base_url:

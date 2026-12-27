@@ -38,3 +38,57 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  # The whole app in a real browser (Galaxy S21 size), voice mode included,
+  # against a throwaway server and database. auto-deploy.sh requires this check.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: sqlite:////tmp/e2e.db
+      E2E_BASE_URL: http://127.0.0.1:8123
+      E2E_EMAIL: e2e@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Throwaway secrets
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=Aa1$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - name: Build the app
+        working-directory: frontend
+        run: npm ci && VITE_API_BASE_URL=/api npm run build
+      - name: Start the app
+        working-directory: backend
+        run: |
+          python -m pip install -q -r requirements.txt
+          python -m alembic upgrade head
+          python -m scripts.seed_db
+          nohup python -m uvicorn site_entry:app --port 8123 > /tmp/server.log 2>&1 &
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null "$E2E_BASE_URL/"
+          curl -fsS -o /dev/null "$E2E_BASE_URL/api/auth/register" -H "Content-Type: application/json" \
+            -d "{\"email\":\"$E2E_EMAIL\",\"password\":\"$E2E_PASSWORD\"}"
+      - name: Run E2E tests
+        working-directory: e2e
+        run: |
+          npm ci
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Server log
+        if: failure()
+        run: tail -100 /tmp/server.log
+      - name: Upload screenshots and videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14
