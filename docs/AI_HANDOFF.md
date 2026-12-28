@@ -1107,8 +1107,12 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Language**: `lib/i18n.js` + `lib/it.js`. The English text is the key; a missing translation
   falls back to English. Predefined exercise names are translated in `lib/exerciseNames.js`.
 - **Deploy**: `backend/site_entry.py` serves the API and the built frontend. On the server,
-  `scripts/auto-deploy.sh` publishes a new `main` commit only when the `backend`, `frontend` and
-  `e2e` checks are green, after a database snapshot, and rolls back if the deploy fails.
+  `scripts/auto-deploy.sh` publishes a new `main` commit only when the `backend`, `frontend`, `e2e`
+  and `publish` checks are green, after a database snapshot, and rolls back if the deploy fails.
+  The frontend is built by GitHub, never on the server, where npm was killed for lack of memory: the
+  `publish` job adds the files tested by `e2e` to the `site-build` branch (one commit per version,
+  `scripts/publish-build.sh`) and `deploy.sh` downloads them. The previous build stays in
+  `frontend/dist-old` for the rollback.
   `scripts/deploy.ps1` starts a deploy by hand from the PC.
 
 ---
