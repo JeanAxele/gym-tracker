@@ -48,6 +48,7 @@ and the HTML report goes to `playwright-report/`.
 | `reorder.spec.ts`         | Moving exercises, offline too, with sets kept in place                                     |
 | `rounds.spec.ts`          | Round timer for boxing and stretching, finishing with nothing logged                       |
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
+| `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap                        |
 | `language.spec.ts`        | English by default, Italian by choice, voice language kept apart                           |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
 

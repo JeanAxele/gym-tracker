@@ -1,33 +1,42 @@
 # Ultimo riepilogo
 
 **Data:** 28 dicembre 2026
-**Branch:** `feat/italiano-ordine-timer-round`
-**Compito:** scelta della lingua, ordine degli esercizi, avviso finale, stretching e boxe
+**Branch:** `feat/voce-completa`
+**Compito:** usare l'app completamente a voce
 
-## Modifiche
+## Cosa puoi fare ora
 
-- **Lingua dell'app:** inglese di default, italiano a scelta. Si cambia dall'ingranaggio in alto o dalla pagina di accesso. La scelta resta su quel telefono e funziona anche offline.
-- **Lingua della voce:** separata. Puoi avere l'app in inglese e parlare in italiano.
-- **Come funziona:** `t('Add set')` in `frontend/src/lib/i18n.js` cerca il testo in `it.js`. Database e API restano in inglese. La ricerca trova sia "panca" sia "bench".
-- **Riordina:** frecce su e giu, anche offline. Ogni serie resta con il suo esercizio.
-- **Avviso finale:** chiudendo, l'app dice se restano serie previste senza spunta o se non hai registrato niente.
-- **Boxe e stretching:** 12 esercizi a tempo, senza campo peso.
-- **Timer a round:** round, durata e pausa a scelta. Ogni round finito diventa una serie.
-- **Voce:** capisce anche "sacco 3 round da 3 minuti".
+Un solo tocco su "Modalita vocale" nella Home, poi tutto a voce, in italiano o in inglese:
 
-## Database
+- **Iniziare:** "inizia allenamento gambe", "inizia scheda petto", "continua".
+- **Seguire una scheda:** "fine serie" registra la serie prevista e dice la prossima.
+- **Correggere:** "erano 8 a 60", "la seconda serie erano 12", "togli l'ultima serie", "togli la panca", "sposta squat per primo". "Annulla" torna indietro.
+- **Timer:** "recupero 2 minuti", "altri 30 secondi", "avvia 3 round da 3 minuti al sacco", "pausa", "prossimo round". La fine del recupero viene detta a voce.
+- **Domande:** "quanto ho fatto l'ultima volta", "cosa manca", "quante serie ho fatto".
+- **Esercizi nuovi:** se non esiste, propone di crearlo.
 
-Migrazione `a7c1d52e9b34`: aggiunge solo i 12 esercizi. Provata su un database vecchio, avanti e indietro.
+Togliere un esercizio con serie registrate chiede conferma. Prima di chiudere, dice quante serie previste restano.
+
+## Dove sta il codice
+
+- `frontend/src/lib/voiceActions.js`: dalla frase all'azione. Per aggiungere una frase si parte da qui e dal suo test.
+- `frontend/src/lib/voiceEditor.js`: cosa fare e cosa rispondere dentro un allenamento.
+- `frontend/src/lib/voiceHome.js`: la voce nella Home.
+- `frontend/src/lib/voiceSession.js`: ordine dei comandi, conferme, annulla.
+- Backend: per un esercizio sconosciuto `/assistant/interpret` risponde anche `exercise_not_found` con il nome. Nessuna migrazione.
 
 ## Verifiche
 
-- Backend, frontend e build: passati. Test E2E: 41 su 41 in locale.
-- Un test fa fallire tutto se un testo dell'app non ha la versione italiana.
-- Il test della ricerca esercizi e fallito una volta (la finestra non si e aperta al tocco) e non piu in 18 ripetizioni. Causa non trovata.
-- Da provare su un telefono vero: voce in palestra, suoni, vibrazione e schermo acceso.
+- Backend, frontend e build: passati. Test E2E: 43 su 43 in locale, prove vocali ripetute 4 volte.
+- Microfono e altoparlante sono simulati: il riconoscimento vero, col rumore della palestra, va provato sul telefono.
+
+## Limiti
+
+- Servono internet e schermo acceso.
+- Il primo tocco resta necessario.
 
 ## Prossimi passi
 
-**Voce:** avviare l'allenamento e le schede, correggere una serie, comandare i timer, fare domande, sentire la fine del recupero.
-
-**A mano:** grafici dei progressi, recupero diverso per esercizio, tasti +/- per il peso, esportazione dei dati.
+1. Grafici dei progressi e riepilogo della settimana.
+2. Recupero diverso per esercizio, tasti +/- per il peso.
+3. Documentazione per studiare il progetto.
