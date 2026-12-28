@@ -63,6 +63,12 @@ jobs:
       - name: Build the app
         working-directory: frontend
         run: npm ci && VITE_API_BASE_URL=/api npm run build
+      - name: Keep the build for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: frontend/dist/
+          retention-days: 3
       - name: Start the app
         working-directory: backend
         run: |
@@ -92,3 +98,23 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 14
+
+  # The server has too little memory for npm, so it downloads the app already built:
+  # the same files the e2e job has just tested, one commit per version on `site-build`.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: site-build
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+      - name: Add the build to the site-build branch
+        run: bash scripts/publish-build.sh "$RUNNER_TEMP/site"
