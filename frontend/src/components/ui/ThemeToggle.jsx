@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { Moon, Sun, MonitorSmartphone } from 'lucide-react';
 import useTheme from '@/hooks/useTheme.js';
 import { cn } from '@/lib/utils.js';
@@ -7,9 +8,9 @@ import { cn } from '@/lib/utils.js';
  * The accessible label announces the *next* action for screen-reader users.
  */
 const NEXT_LABEL = {
-  light: 'Switch to dark theme',
-  dark: 'Switch to system theme',
-  system: 'Switch to light theme',
+  light: t('Switch to dark theme'),
+  dark: t('Switch to system theme'),
+  system: t('Switch to light theme'),
 };
 
 export default function ThemeToggle({ className }) {

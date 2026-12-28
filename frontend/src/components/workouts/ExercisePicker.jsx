@@ -1,17 +1,19 @@
 // ExercisePicker - catalog modal grouped by muscle group, plus personal create.
 
+import { t } from '@/lib/i18n.js';
 import { useMemo, useState } from 'react';
 import { AlertCircle, Check, Loader2, Search } from 'lucide-react';
 import { listExercises } from '@/api/exercises.js';
 import useAsync from '@/hooks/useAsync.js';
 import Modal from '@/components/ui/Modal.jsx';
 import AppButton from '@/components/ui/AppButton.jsx';
+import { exerciseNameLabel, matchesExercise, muscleGroupLabel } from '@/lib/exerciseNames.js';
 import CreateExerciseForm from './CreateExerciseForm.jsx';
 
 const TRACKING_LABEL = {
-  reps: 'Reps',
-  duration: 'Time',
-  distance: 'Distance',
+  reps: t('Reps'),
+  duration: t('Time'),
+  distance: t('Distance'),
 };
 
 export default function ExercisePicker({
@@ -34,18 +36,11 @@ export default function ExercisePicker({
 
   const groups = useMemo(() => {
     const list = exercises || [];
-    const q = query.trim().toLowerCase();
-    const filtered = q
-      ? list.filter(
-          (ex) =>
-            ex.name.toLowerCase().includes(q) ||
-            (ex.muscle_group || '').toLowerCase().includes(q)
-        )
-      : list;
+    const filtered = query.trim() ? list.filter((ex) => matchesExercise(ex, query)) : list;
 
     const byGroup = new Map();
     for (const ex of filtered) {
-      const key = ex.muscle_group || 'Other';
+      const key = muscleGroupLabel(ex.muscle_group) || t('Other');
       if (!byGroup.has(key)) byGroup.set(key, []);
       byGroup.get(key).push(ex);
     }
@@ -53,7 +48,7 @@ export default function ExercisePicker({
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([group, items]) => [
         group,
-        items.sort((a, b) => a.name.localeCompare(b.name)),
+        items.sort((a, b) => exerciseNameLabel(a.name).localeCompare(exerciseNameLabel(b.name))),
       ]);
   }, [exercises, query]);
 
@@ -68,7 +63,7 @@ export default function ExercisePicker({
   return (
     <Modal
       open
-      title={creating ? 'New personal exercise' : 'Add exercise'}
+      title={creating ? t('New personal exercise') : t('Add exercise')}
       onClose={onClose}
       anchor="top"
       className="max-h-[75dvh] sm:h-[85dvh] sm:max-h-[85dvh]"
@@ -91,8 +86,8 @@ export default function ExercisePicker({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search exercises…"
-                aria-label="Search exercises"
+                placeholder={t('Search exercises…')}
+                aria-label={t('Search exercises')}
                 className="h-12 w-full rounded-lg border border-input bg-background pl-10 pr-3.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               />
             </div>
@@ -102,7 +97,7 @@ export default function ExercisePicker({
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-10 text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span className="text-sm">Loading exercises…</span>
+                <span className="text-sm">{t('Loading exercises…')}</span>
               </div>
             ) : error ? (
               <div
@@ -114,7 +109,7 @@ export default function ExercisePicker({
               </div>
             ) : groups.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                No exercises match “{query}”.
+                {t('No exercises match “{query}”.', { query })}
               </p>
             ) : (
               <div className="flex flex-col gap-5">
@@ -137,16 +132,16 @@ export default function ExercisePicker({
                               className="flex w-full items-center justify-between gap-2 rounded-lg border border-transparent px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <span className="min-w-0">
-                                <span className="block font-medium">{ex.name}</span>
+                                <span className="block font-medium">{exerciseNameLabel(ex.name)}</span>
                                 <span className="text-xs text-muted-foreground">
-                                  {TRACKING_LABEL[ex.primary_tracking_type] || 'Reps'}
-                                  {ex.is_global ? '' : ' · Mine'}
+                                  {TRACKING_LABEL[ex.primary_tracking_type] || t('Reps')}
+                                  {ex.is_global ? '' : ` · ${t('Mine')}`}
                                 </span>
                               </span>
                               {isSelected && (
                                 <span className="flex items-center gap-1 text-xs font-medium text-primary">
                                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Added
+                                  {t('Added')}
                                 </span>
                               )}
                             </button>
@@ -168,7 +163,7 @@ export default function ExercisePicker({
                 block
                 onClick={() => setCreating(true)}
               >
-                Create personal exercise
+                {t('Create personal exercise')}
               </AppButton>
             </div>
           )}

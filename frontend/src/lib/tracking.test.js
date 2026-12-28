@@ -175,7 +175,7 @@ describe('formatting and last-weight', () => {
         planned_reps_min: 8,
         planned_reps_max: 10,
       })
-    ).toBe('3 sets · 8 reps–10 reps');
+    ).toBe('3 sets · 8–10 reps');
     expect(lastWeightMap([{ exercise_id: 1, weight_kg: 0 }])).toEqual({ 1: 0 });
   });
 

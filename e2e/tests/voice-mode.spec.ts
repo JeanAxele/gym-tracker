@@ -12,11 +12,11 @@ test('voice mode: plan, log, undo, ignore chatter, finish', async ({ page, api }
   await waitForSyncIdle(page);
 
   const name = testName('Voice');
-  const bench = 'Bench Press';
+  const bench = 'Panca piana';
   const heard = async (text: string) =>
     expect.poll(async () => (await spoken(page)).join(' | '), { timeout: 20_000 }).toContain(text);
   const serverSets = async () =>
-    (await api.findWorkout(name))?.exercises?.find((e) => e.exercise.name === bench)?.sets.map((s) => [s.reps, s.weight_kg]);
+    (await api.findWorkout(name))?.exercises?.find((e) => e.exercise.name === 'Bench Press')?.sets.map((s) => [s.reps, s.weight_kg]);
 
   await startWorkout(page, name);
   await waitForSyncIdle(page);
@@ -40,7 +40,7 @@ test('voice mode: plan, log, undo, ignore chatter, finish', async ({ page, api }
       await heard(`Serie ${n} di 3 registrata`);
     }
     expect(await serverSets()).toEqual([[10, 60], [10, 60], [10, 60]]);
-    await expect(exerciseCard(page, bench).getByLabel('Set 3 reps')).toHaveValue('10');
+    await expect(exerciseCard(page, bench).getByLabel('Serie 3 ripetizioni')).toHaveValue('10');
     await snap(page, testInfo, 'voice-02-three-sets');
   });
 
@@ -48,7 +48,7 @@ test('voice mode: plan, log, undo, ignore chatter, finish', async ({ page, api }
     await say(page, 'annulla');
     await heard('Annullato');
     expect(await serverSets()).toEqual([[10, 60], [10, 60]]);
-    await expect(exerciseCard(page, bench).getByLabel('Set 3 reps')).toHaveCount(0);
+    await expect(exerciseCard(page, bench).getByLabel('Serie 3 ripetizioni')).toHaveCount(0);
   });
 
   await test.step('chatter is ignored', async () => {
@@ -68,8 +68,8 @@ test('voice mode: plan, log, undo, ignore chatter, finish', async ({ page, api }
     await heard('Allenamento chiuso');
     expect((await api.findWorkout(name))?.ended_at).not.toBeNull();
     // The summary opens by itself, already showing the workout.
-    await expect(page.getByText('Completed')).toBeVisible();
-    await expect(page.getByText('Loading workout')).toHaveCount(0);
+    await expect(page.getByText('Concluso')).toBeVisible();
+    await expect(page.getByText('Carico l’allenamento')).toHaveCount(0);
     await snap(page, testInfo, 'voice-03-finished');
   });
 });
@@ -87,7 +87,7 @@ test('voice mode: losing signal turns it off, manual entry still works', async (
   await goOffline(context, page);
   await expect.poll(async () => (await spoken(page)).join(' ')).toContain('Connessione persa');
   await expect(page.getByRole('button', { name: 'Modalità vocale' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Add exercise' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Aggiungi esercizio' })).toBeEnabled();
   await goOnline(context, page);
   await waitForSyncIdle(page, 45_000);
 });

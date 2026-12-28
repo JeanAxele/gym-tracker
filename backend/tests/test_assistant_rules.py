@@ -158,6 +158,24 @@ def test_distances(text, meters):
     assert result.intents[0].distance_meters == meters
 
 
+@pytest.mark.parametrize(
+    "text,name,count,seconds",
+    [
+        ("sacco 3 round da 3 minuti", "Heavy Bag", 3, 180),
+        ("boxe a vuoto 2 riprese da 2 minuti", "Shadow Boxing", 2, 120),
+        ("salto con la corda 5 minuti", "Jump Rope", 1, 300),
+        ("allungamento femorali 30 secondi", "Hamstring Stretch", 1, 30),
+    ],
+)
+def test_boxing_and_stretching(text, name, count, seconds):
+    from app.seed.exercises_seed import PREDEFINED_EXERCISES
+
+    catalog = [{"name": e["name"], "synonyms": e.get("synonyms", [])} for e in PREDEFINED_EXERCISES]
+    result = rules.interpret(text, {**ctx(session=(name,)), "catalog": catalog})
+    assert types(result) == ["record_set"] * count
+    assert result.intents[0].duration_seconds == seconds
+
+
 def test_sets_by_reps_without_units_is_never_guessed():
     assert rules.interpret("squat 4 per 8", ctx(session=("Back Squat",))) is None
 

@@ -120,6 +120,7 @@ _UNITS = {
     "ripetizioni": "reps", "ripetizione": "reps", "rip": "reps", "reps": "reps", "rep": "reps",
     "volte": "reps", "repetitions": "reps",
     "serie": "sets", "set": "sets", "sets": "sets",
+    "round": "sets", "rounds": "sets", "ripresa": "sets", "riprese": "sets",
     "secondi": "sec", "secondo": "sec", "sec": "sec", "seconds": "sec", "second": "sec",
     "minuti": "min", "minuto": "min", "min": "min", "minutes": "min", "minute": "min",
     "km": "km", "chilometri": "km", "chilometro": "km", "kilometers": "km", "kilometer": "km",

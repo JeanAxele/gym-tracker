@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,9 +11,9 @@ import AppInput from '@/components/ui/AppInput.jsx';
 import AppButton from '@/components/ui/AppButton.jsx';
 
 const LABELS = {
-  reps: 'Reps',
-  duration: 'Duration',
-  distance: 'Distance',
+  reps: t('Reps'),
+  duration: t('Duration'),
+  distance: t('Distance'),
 };
 
 export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups = [] }) {
@@ -56,7 +57,7 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       });
       onCreated?.(created);
     } catch (err) {
-      setServerError(err?.message || 'Could not create the exercise.');
+      setServerError(err?.message || t('Could not create the exercise.'));
     }
   };
 
@@ -73,15 +74,15 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       )}
 
       <AppInput
-        label="Name"
-        placeholder="e.g. Cable crunch"
+        label={t('Name')}
+        placeholder={t('e.g. Cable crunch')}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Primary tracking</legend>
+        <legend className="text-sm font-medium">{t('Primary tracking')}</legend>
         <div className="flex flex-wrap gap-2">
           {TRACKING_TYPES.map((type) => (
             <label
@@ -105,7 +106,7 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Optional extras</legend>
+        <legend className="text-sm font-medium">{t('Optional extras')}</legend>
         <div className="flex flex-wrap gap-2">
           {TRACKING_TYPES.filter((type) => type !== primary).map((type) => (
             <label
@@ -124,8 +125,8 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       </fieldset>
 
       <AppInput
-        label="Muscle group (optional)"
-        placeholder="Leave empty if unclassified"
+        label={t('Muscle group (optional)')}
+        placeholder={t('Leave empty if unclassified')}
         autoComplete="off"
         list="muscle-group-suggestions"
         error={errors.muscle_group?.message}
@@ -139,10 +140,10 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
 
       <div className="flex flex-col gap-3 pt-1">
         <AppButton type="submit" block loading={isSubmitting}>
-          {isSubmitting ? 'Creating…' : 'Create exercise'}
+          {isSubmitting ? t('Creating…') : t('Create exercise')}
         </AppButton>
         <AppButton type="button" variant="ghost" block onClick={onCancel}>
-          Back to catalog
+          {t('Back to catalog')}
         </AppButton>
       </div>
     </form>

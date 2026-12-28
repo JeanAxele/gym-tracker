@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, Loader2, AlertCircle, RotateCw, Plus, Play, Pencil } from 'lucide-react';
 
@@ -15,14 +16,14 @@ function TemplateRow({ template, onStart, startingId }) {
       <Link to={`/templates/${template.id}`} className="min-w-0 flex-1">
         <p className="truncate font-semibold leading-tight">{template.name}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {template.is_global ? 'Global' : 'My template'}
+          {template.is_global ? t('Global') : t('My template')}
         </p>
       </Link>
       <div className="flex shrink-0 items-center gap-2">
         {!template.is_global && (
           <Link
             to={`/templates/${template.id}/edit`}
-            aria-label={`Edit ${template.name}`}
+            aria-label={t('Edit {name}', { name: template.name })}
             className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}
           >
             <Pencil className="h-4 w-4" />
@@ -34,7 +35,7 @@ function TemplateRow({ template, onStart, startingId }) {
           onClick={() => onStart(template.id)}
         >
           <Play className="h-4 w-4" aria-hidden="true" />
-          Start
+          {t('Start')}
         </AppButton>
       </div>
     </div>
@@ -57,7 +58,7 @@ export default function TemplatesPage() {
       const workout = await startTemplate(templateId);
       navigate(`/workouts/${workout.id}/edit`);
     } catch (err) {
-      setStartError(err?.message || 'Could not start the template.');
+      setStartError(err?.message || t('Could not start the template.'));
       setStartingId(null);
     }
   };
@@ -65,14 +66,14 @@ export default function TemplatesPage() {
   return (
     <PageContainer className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Templates</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Templates')}</h1>
         <Link
           to="/templates/new"
           className={cn(buttonVariants({ size: 'sm' }))}
-          aria-label="New template"
+          aria-label={t('New template')}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New
+          {t('New|template')}
         </Link>
       </header>
 
@@ -84,30 +85,30 @@ export default function TemplatesPage() {
         <StatusView
           icon={Loader2}
           spinIcon
-          title="Loading templates…"
-          description="Fetching global and personal templates."
+          title={t('Loading templates…')}
+          description={t('Fetching global and personal templates.')}
         />
       ) : error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Couldn't load templates"
+          title={t("Couldn't load templates")}
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Try again
+            {t('Try again')}
           </AppButton>
         </StatusView>
       ) : (
         <div className="flex flex-col gap-8">
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Templates
+              {t('Templates')}
             </h2>
             {globals.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No global templates yet. You can still create your own.
+                {t('No global templates yet. You can still create your own.')}
               </p>
             ) : (
               globals.map((template) => (
@@ -123,17 +124,17 @@ export default function TemplatesPage() {
 
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              My Templates
+              {t('My Templates')}
             </h2>
             {mine.length === 0 ? (
               <StatusView
                 icon={ClipboardList}
-                title="No personal templates"
-                description="Create one, personalize a global template, or save a Session."
+                title={t('No personal templates')}
+                description={t('Create one, personalize a global template, or save a Session.')}
               >
                 <Link to="/templates/new" className={cn(buttonVariants())}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  New template
+                  {t('New template')}
                 </Link>
               </StatusView>
             ) : (

@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n.js';
+import { muscleGroupLabel } from '@/lib/exerciseNames.js';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -65,7 +67,7 @@ export default function TemplateDetailPage() {
       const workout = await startTemplate(id);
       navigate(`/workouts/${workout.id}/edit`);
     } catch (err) {
-      setActionError(err?.message || 'Could not start the template.');
+      setActionError(err?.message || t('Could not start the template.'));
       setBusy(false);
     }
   };
@@ -77,7 +79,7 @@ export default function TemplateDetailPage() {
       const copy = await personalizeTemplate(id, copyName.trim() || undefined);
       navigate(`/templates/${copy.id}/edit`);
     } catch (err) {
-      setActionError(err?.message || 'Could not personalize the template.');
+      setActionError(err?.message || t('Could not personalize the template.'));
       setBusy(false);
     }
   };
@@ -89,7 +91,7 @@ export default function TemplateDetailPage() {
       await deleteTemplate(id);
       navigate('/templates', { replace: true });
     } catch (err) {
-      setActionError(err?.message || 'Could not delete the template.');
+      setActionError(err?.message || t('Could not delete the template.'));
       setBusy(false);
     }
   };
@@ -104,7 +106,7 @@ export default function TemplateDetailPage() {
         <button
           type="button"
           onClick={() => navigate('/templates')}
-          aria-label="Back to templates"
+          aria-label={t('Back to templates')}
           className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -112,12 +114,12 @@ export default function TemplateDetailPage() {
       </header>
 
       {loading ? (
-        <StatusView icon={Loader2} spinIcon title="Loading template…" />
+        <StatusView icon={Loader2} spinIcon title={t('Loading template…')} />
       ) : error ? (
-        <StatusView icon={AlertCircle} tone="destructive" title="Couldn't load template" description={error}>
+        <StatusView icon={AlertCircle} tone="destructive" title={t("Couldn't load template")} description={error}>
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Try again
+            {t('Try again')}
           </AppButton>
         </StatusView>
       ) : (
@@ -125,7 +127,7 @@ export default function TemplateDetailPage() {
           <div className="flex flex-col gap-1">
             <h1 className="break-words text-2xl font-bold tracking-tight">{template.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {template.is_global ? 'Global template' : 'My template'}
+              {template.is_global ? t('Global template') : t('My template')}
             </p>
           </div>
 
@@ -136,7 +138,7 @@ export default function TemplateDetailPage() {
           <div className="flex flex-col gap-3">
             <AppButton block size="lg" disabled={busy} onClick={handleStart}>
               <Play className="h-4 w-4" aria-hidden="true" />
-              Start
+              {t('Start')}
             </AppButton>
             {template.is_global ? (
               <AppButton
@@ -149,7 +151,7 @@ export default function TemplateDetailPage() {
                 }}
               >
                 <Copy className="h-4 w-4" aria-hidden="true" />
-                Personalize
+                {t('Personalize')}
               </AppButton>
             ) : (
               <div className="flex gap-3">
@@ -158,7 +160,7 @@ export default function TemplateDetailPage() {
                   className={cn(buttonVariants({ variant: 'outline' }), 'flex-1')}
                 >
                   <Pencil className="h-4 w-4" aria-hidden="true" />
-                  Edit
+                  {t('Edit')}
                 </Link>
                 <AppButton
                   variant="destructive"
@@ -167,7 +169,7 @@ export default function TemplateDetailPage() {
                   onClick={() => setConfirmOpen(true)}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Delete
+                  {t('Delete')}
                 </AppButton>
               </div>
             )}
@@ -183,13 +185,13 @@ export default function TemplateDetailPage() {
                   {exerciseDisplayName(ex.exercise)}
                   {isArchivedExercise(ex.exercise) && (
                     <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Archived
+                      {t('Archived')}
                     </span>
                   )}
                 </p>
                 {ex.exercise?.muscle_group && (
                   <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-                    {ex.exercise.muscle_group}
+                    {muscleGroupLabel(ex.exercise.muscle_group)}
                   </p>
                 )}
                 <p className="mt-2 text-sm text-muted-foreground">{targetLine(ex)}</p>
@@ -201,35 +203,35 @@ export default function TemplateDetailPage() {
 
       <Modal
         open={confirmOpen}
-        title="Delete template?"
+        title={t('Delete template?')}
         onClose={() => (busy ? null : setConfirmOpen(false))}
       >
         <div className="flex flex-col gap-4 p-4">
           <p className="text-sm text-muted-foreground">
-            Started Sessions keep their planned snapshot. This cannot be undone.
+            {t('Started Sessions keep their planned snapshot. This cannot be undone.')}
           </p>
           <AppButton variant="destructive" block loading={busy} onClick={handleDelete}>
-            Delete template
+            {t('Delete template')}
           </AppButton>
           <AppButton variant="ghost" block disabled={busy} onClick={() => setConfirmOpen(false)}>
-            Cancel
+            {t('Cancel')}
           </AppButton>
         </div>
       </Modal>
 
       <Modal
         open={personalizeOpen}
-        title="Personalize template"
+        title={t('Personalize template')}
         onClose={() => (busy ? null : setPersonalizeOpen(false))}
       >
         <div className="flex flex-col gap-4 p-4">
           <AppInput
-            label="Name"
+            label={t('Name')}
             value={copyName}
             onChange={(e) => setCopyName(e.target.value)}
           />
           <AppButton block loading={busy} onClick={handlePersonalize}>
-            Create My Template
+            {t('Create My Template')}
           </AppButton>
           <AppButton
             variant="ghost"
@@ -237,7 +239,7 @@ export default function TemplateDetailPage() {
             disabled={busy}
             onClick={() => setPersonalizeOpen(false)}
           >
-            Cancel
+            {t('Cancel')}
           </AppButton>
         </div>
       </Modal>

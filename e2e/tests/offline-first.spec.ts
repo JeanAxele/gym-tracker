@@ -21,13 +21,13 @@ test.describe('offline-first workouts', () => {
     const name = testName('Basement Gym');
     await waitForSyncIdle(page); // history downloaded for offline use
     await goOffline(context, page);
-    await expect(syncStatus(page)).toContainText('Offline');
+    await expect(syncStatus(page)).toContainText('offline');
 
     await startWorkout(page, name);
-    await addExercise(page, 'Barbell Curl');
-    await fillSet(page, 1, { reps: 12, weight: 20 }, exerciseCard(page, 'Barbell Curl'));
-    await page.getByRole('button', { name: 'Finish Workout' }).tap();
-    await expect(page.getByText('Completed')).toBeVisible();
+    await addExercise(page, 'Curl con bilanciere');
+    await fillSet(page, 1, { reps: 12, weight: 20 }, exerciseCard(page, 'Curl con bilanciere'));
+    await page.getByRole('button', { name: 'Fine allenamento' }).tap();
+    await expect(page.getByText('Concluso')).toBeVisible();
     await snap(page, testInfo, 'finished-offline');
 
     // nothing reached the server yet
@@ -46,17 +46,17 @@ test.describe('offline-first workouts', () => {
     const name = testName('Reload Offline');
     await waitForSyncIdle(page);
     await startWorkout(page, name);
-    await addExercise(page, 'Lateral Raise');
+    await addExercise(page, 'Alzate laterali');
     await waitForSyncIdle(page, 45_000);
 
     await goOffline(context, page);
-    await fillSet(page, 1, { reps: 15, weight: 8 }, exerciseCard(page, 'Lateral Raise'));
+    await fillSet(page, 1, { reps: 15, weight: 8 }, exerciseCard(page, 'Alzate laterali'));
     // Reload through the SPA router: the app shell is not served offline, the local store is.
-    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Home' }).tap();
+    await page.getByRole('navigation', { name: 'Menu principale' }).getByRole('link', { name: 'Home' }).tap();
     await page.getByRole('link', { name: new RegExp(name) }).tap();
-    await page.getByRole('link', { name: 'Edit' }).tap();
-    await expect(exerciseCard(page, 'Lateral Raise').getByLabel('Set 1 reps')).toHaveValue('15');
-    await expect(exerciseCard(page, 'Lateral Raise').getByLabel('Set 1 weight (kg)')).toHaveValue('8');
+    await page.getByRole('link', { name: 'Modifica' }).tap();
+    await expect(exerciseCard(page, 'Alzate laterali').getByLabel('Serie 1 ripetizioni')).toHaveValue('15');
+    await expect(exerciseCard(page, 'Alzate laterali').getByLabel('Serie 1 peso (kg)')).toHaveValue('8');
     await goOnline(context, page);
   });
 
@@ -64,12 +64,12 @@ test.describe('offline-first workouts', () => {
     const name = testName('Indicator');
     await waitForSyncIdle(page);
     await startWorkout(page, name);
-    await addExercise(page, 'Face Pull');
+    await addExercise(page, 'Face pull');
     await waitForSyncIdle(page, 45_000);
 
     await goOffline(context, page);
-    await fillSet(page, 1, { reps: 20, weight: 15 }, exerciseCard(page, 'Face Pull'));
-    await expect(syncStatus(page)).toHaveText('Offline. Workout changes are saved on this device.');
+    await fillSet(page, 1, { reps: 20, weight: 15 }, exerciseCard(page, 'Face pull'));
+    await expect(syncStatus(page)).toHaveText('Sei offline. Salvo tutto sul telefono.');
 
     await goOnline(context, page);
     await waitForSyncIdle(page, 45_000);
@@ -80,7 +80,7 @@ test.describe('offline-first workouts', () => {
     await waitForSyncIdle(page);
     await page.route('**/api/**', (route) => route.abort());
     await page.reload();
-    await expect(syncStatus(page)).toContainText('waiting for the server');
+    await expect(syncStatus(page)).toContainText('Server non raggiungibile');
     await page.unroute('**/api/**');
     await waitForSyncIdle(page, 30_000);
   });

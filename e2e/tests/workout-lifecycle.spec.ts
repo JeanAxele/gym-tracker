@@ -9,35 +9,35 @@ test.describe('workout lifecycle', () => {
     await waitForSyncIdle(page);
     await startWorkout(page, name);
 
-    await addExercise(page, 'Deadlift');
-    await addExercise(page, 'Pull Up');
-    await expect(page.getByRole('button', { name: /^Remove (?!set )/ })).toHaveCount(2);
+    await addExercise(page, 'Stacco da terra');
+    await addExercise(page, 'Trazioni');
+    await expect(page.getByRole('button', { name: /^Togli / })).toHaveCount(2);
 
-    await page.getByRole('button', { name: 'Remove Deadlift' }).tap();
-    await expect(page.getByRole('button', { name: 'Remove Deadlift' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Remove Pull Up' })).toBeVisible();
+    await page.getByRole('button', { name: 'Togli Stacco da terra' }).tap();
+    await expect(page.getByRole('button', { name: 'Togli Stacco da terra' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Togli Trazioni' })).toBeVisible();
 
-    await page.getByLabel('Workout name', { exact: true }).fill(renamed);
-    await page.getByLabel('Workout name', { exact: true }).blur();
+    await page.getByLabel('Nome allenamento', { exact: true }).fill(renamed);
+    await page.getByLabel('Nome allenamento', { exact: true }).blur();
     await expect.poll(async () => Boolean(await api.findWorkout(renamed))).toBe(true);
     await page.reload();
-    await expect(page.getByLabel('Workout name', { exact: true })).toHaveValue(renamed);
+    await expect(page.getByLabel('Nome allenamento', { exact: true })).toHaveValue(renamed);
     await snap(page, testInfo, 'renamed-and-trimmed');
 
     await expect.poll(async () => (await api.findWorkout(renamed))?.exercises?.length, { timeout: 30_000 }).toBe(1);
   });
 
   test('finished workout appears in history with its sets and can be deleted', async ({ app: page, api }, testInfo) => {
-    const name = testName('Leg Day');
+    const name = testName('Gambe');
     await waitForSyncIdle(page);
     await startWorkout(page, name);
-    await addExercise(page, 'Leg Press');
-    await fillSet(page, 1, { reps: 12, weight: 120 }, exerciseCard(page, 'Leg Press'));
-    await page.getByRole('button', { name: 'Finish Workout' }).tap();
+    await addExercise(page, 'Pressa');
+    await fillSet(page, 1, { reps: 12, weight: 120 }, exerciseCard(page, 'Pressa'));
+    await page.getByRole('button', { name: 'Fine allenamento' }).tap();
 
     // detail page: completed, recorded set visible
-    await expect(page.getByText('Completed')).toBeVisible();
-    await expect(page.getByText('Leg Press')).toBeVisible();
+    await expect(page.getByText('Concluso')).toBeVisible();
+    await expect(page.getByText('Pressa')).toBeVisible();
     await snap(page, testInfo, 'detail-completed');
 
     // history list on home
@@ -45,14 +45,14 @@ test.describe('workout lifecycle', () => {
     await expect(page).toHaveURL(/\/home$/);
     const card = page.getByRole('link', { name: new RegExp(name) });
     await expect(card).toBeVisible();
-    await expect(card.getByText('Active')).toHaveCount(0);
+    await expect(card.getByText('In corso')).toHaveCount(0);
     await snap(page, testInfo, 'history-list');
 
     // delete from the detail page (confirmation dialog)
     await card.tap();
-    await page.getByRole('button', { name: 'Delete', exact: true }).tap();
-    await expect(page.getByRole('heading', { name: 'Delete workout?' })).toBeVisible();
-    await page.getByRole('button', { name: 'Delete workout' }).tap();
+    await page.getByRole('button', { name: 'Elimina', exact: true }).tap();
+    await expect(page.getByRole('heading', { name: 'Eliminare l’allenamento?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Elimina allenamento' }).tap();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveCount(0);
 
@@ -64,33 +64,33 @@ test.describe('workout lifecycle', () => {
     const name = testName('Keep Me');
     await waitForSyncIdle(page);
     await startWorkout(page, name);
-    await page.getByRole('button', { name: 'Back' }).tap();
+    await page.getByRole('button', { name: 'Indietro' }).tap();
     await expect(page).toHaveURL(/\/workouts\/-?\d+$/);
-    await page.getByRole('button', { name: 'Delete', exact: true }).tap();
-    await expect(page.getByRole('heading', { name: 'Delete workout?' })).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel' }).tap();
+    await page.getByRole('button', { name: 'Elimina', exact: true }).tap();
+    await expect(page.getByRole('heading', { name: 'Eliminare l’allenamento?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Annulla' }).tap();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   });
 });
 
 test('the last weight is suggested as soon as an exercise is added', async ({ app: page }) => {
   await waitForSyncIdle(page);
-  await startWorkout(page, testName('Last time'));
-  await addExercise(page, 'Face Pull');
+  await startWorkout(page, testName('Ultima volta'));
+  await addExercise(page, 'Face pull');
   await fillSet(page, 1, { reps: 12, weight: 27.5 });
-  await page.getByRole('button', { name: 'Finish Workout' }).tap();
-  await expect(page.getByText('Completed')).toBeVisible();
+  await page.getByRole('button', { name: 'Fine allenamento' }).tap();
+  await expect(page.getByText('Concluso')).toBeVisible();
   await waitForSyncIdle(page);
 
   await startWorkout(page, testName('This time'));
   await waitForSyncIdle(page);
-  await addExercise(page, 'Face Pull');
-  await expect(page.getByLabel('Set 1 weight (kg)')).toHaveValue('27.5');
-  await expect(page.getByLabel('Set 1 reps')).toHaveValue('');
+  await addExercise(page, 'Face pull');
+  await expect(page.getByLabel('Serie 1 peso (kg)')).toHaveValue('27.5');
+  await expect(page.getByLabel('Serie 1 ripetizioni')).toHaveValue('');
 });
 
 test.describe('workout name and date', () => {
-  const nameField = (page: import('@playwright/test').Page) => page.getByLabel('Workout name', { exact: true });
+  const nameField = (page: import('@playwright/test').Page) => page.getByLabel('Nome allenamento', { exact: true });
 
   test('renaming back to the previous name is saved', async ({ app: page, api }) => {
     await waitForSyncIdle(page);
@@ -117,12 +117,12 @@ test.describe('workout name and date', () => {
     await startWorkout(page, name);
     await waitForSyncIdle(page);
 
-    await page.getByLabel('Date').fill('');
-    await page.getByLabel('Date').blur();
-    await expect(page.getByRole('alert')).toContainText('Date is required');
+    await page.getByLabel('Data').fill('');
+    await page.getByLabel('Data').blur();
+    await expect(page.getByRole('alert')).toContainText('La data è obbligatoria');
     await expect(syncStatus(page)).toHaveCount(0);
-    await page.getByLabel('Date').fill('2026-12-01');
-    await page.getByLabel('Date').blur();
+    await page.getByLabel('Data').fill('2026-12-01');
+    await page.getByLabel('Data').blur();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect.poll(async () => (await api.findWorkout(name))?.date).toBe('2026-12-01');
 

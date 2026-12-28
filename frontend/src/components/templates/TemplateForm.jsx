@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -36,7 +37,7 @@ export default function TemplateForm({
   defaultValues,
   onSubmit,
   onCancel,
-  submitLabel = 'Save template',
+  submitLabel = t('Save template'),
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [serverError, setServerError] = useState(null);
@@ -80,7 +81,7 @@ export default function TemplateForm({
     try {
       await onSubmit(toPayload(values));
     } catch (err) {
-      setServerError(err?.message || 'Could not save the template.');
+      setServerError(err?.message || t('Could not save the template.'));
     }
   };
 
@@ -97,7 +98,7 @@ export default function TemplateForm({
       )}
 
       <AppInput
-        label="Template name"
+        label={t('Template name')}
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
@@ -106,7 +107,7 @@ export default function TemplateForm({
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Exercises
+            {t('Exercises')}
           </h2>
           <span className="text-xs text-muted-foreground">{fields.length}</span>
         </div>
@@ -117,7 +118,7 @@ export default function TemplateForm({
               <Dumbbell className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Add exercises and set targets. No weights — those come from Sessions.
+              {t('Add exercises and set targets. No weights — those come from Sessions.')}
             </p>
           </div>
         ) : (
@@ -145,16 +146,16 @@ export default function TemplateForm({
 
         <AppButton type="button" variant="outline" block onClick={() => setPickerOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add exercise
+          {t('Add exercise')}
         </AppButton>
       </section>
 
       <div className="flex flex-col gap-3 pt-2">
         <AppButton type="submit" block size="lg" loading={isSubmitting}>
-          {isSubmitting ? 'Saving…' : submitLabel}
+          {isSubmitting ? t('Saving…') : submitLabel}
         </AppButton>
         <AppButton type="button" variant="ghost" block onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </AppButton>
       </div>
 

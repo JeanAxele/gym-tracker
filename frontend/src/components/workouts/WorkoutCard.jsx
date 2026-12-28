@@ -2,6 +2,7 @@
 // the workout detail. The list endpoint returns a summary (id, name, date);
 // `details`, when this phone has them, add sets and volume.
 
+import { t } from '@/lib/i18n.js';
 import { Link } from 'react-router-dom';
 import { Calendar, ChevronRight } from 'lucide-react';
 import { formatDate } from '@/utils/format.js';
@@ -19,7 +20,7 @@ export default function WorkoutCard({ workout, details }) {
           <p className="truncate font-semibold leading-tight">{workout.name}</p>
           {workout.ended_at == null && (
             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-              Active
+              {t('Active')}
             </span>
           )}
         </div>
@@ -29,7 +30,7 @@ export default function WorkoutCard({ workout, details }) {
         </p>
         {totals.sets > 0 && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {totals.sets} {totals.sets === 1 ? 'set' : 'sets'}
+            {totals.sets} {totals.sets === 1 ? t('set') : t('sets')}
             {totals.volume > 0 && ` · ${formatVolume(totals.volume)}`}
           </p>
         )}

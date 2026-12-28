@@ -16,6 +16,8 @@
 // (existing DELETE endpoints) and restores the previous plan. Finishing the
 // workout cannot be undone server-side, so it runs after a spoken countdown.
 
+import { exerciseNameLabel } from './exerciseNames.js';
+import { serverMessage } from './serverMessages.js';
 import {
   applyClarification,
   candidateLabel,
@@ -75,15 +77,15 @@ const TEXT = {
     unsupported: 'Questo comando va fatto dallo schermo.',
     connectionLost: 'Connessione persa. Modalità vocale disattivata, continua a mano.',
     noPlan: 'Nessuna serie in programma. Di\' per esempio: panca piana 3 serie da 10 a 60 chili.',
-    added: (name) => `Aggiunto ${name}.`,
+    added: (name) => `Aggiunto ${exerciseNameLabel(name, 'it')}.`,
     logged: (desc) => (desc ? `Serie registrata: ${desc}.` : 'Serie registrata.'),
     plan: (name, n, desc) =>
-      `${name}: ${n} serie${desc ? ` da ${desc}` : ''}. Di' fine serie dopo ogni serie.`,
+      `${exerciseNameLabel(name, 'it')}: ${n} serie${desc ? ` da ${desc}` : ''}. Di' fine serie dopo ogni serie.`,
     planStep: (i, total) => `Serie ${i} di ${total} registrata.`,
-    planDone: (name) => `${name} completato.`,
+    planDone: (name) => `${exerciseNameLabel(name, 'it')}: serie finite.`,
     choose: (options) =>
-      `Quale? ${options.map((label, i) => `${i + 1}: ${label}`).join('. ')}.`,
-    error: (msg) => (msg ? `Errore: ${msg}.` : 'Qualcosa è andato storto.'),
+      `Quale? ${options.map((label, i) => `${i + 1}: ${exerciseNameLabel(label, 'it')}`).join('. ')}.`,
+    error: (msg) => (msg ? `Errore: ${String(serverMessage(msg, 'it')).replace(/\.$/, '')}.` : 'Qualcosa è andato storto.'),
     another: 'altra serie',
   },
   en: {
@@ -113,6 +115,10 @@ const TEXT = {
     another: 'another set',
   },
 };
+
+// What to say, shown on screen in the language the microphone listens to.
+export const voicePhrases = (locale) =>
+  lang(locale) === 'en' ? { setDone: 'set done', undo: 'undo' } : { setDone: 'fine serie', undo: 'annulla' };
 
 export function voiceText(locale) {
   return TEXT[lang(locale)];

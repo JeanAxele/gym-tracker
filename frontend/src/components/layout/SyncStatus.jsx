@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import useAuth from '@/hooks/useAuth.js';
@@ -88,28 +89,28 @@ export default function SyncStatus() {
   return (
     <aside className="mx-auto w-full max-w-md space-y-2 px-4 py-2 text-sm">
       <p role="status">
-        {!online ? 'Offline. Workout changes are saved on this device.' :
-          expired ? 'Sign in again to sync your saved changes.' :
-          pending.length ? `${pending.length} workout(s) awaiting sync.` :
-          setup === 'loading' ? 'Downloading workout history for offline use…' :
-          'Offline setup is waiting for the server.'}
+        {!online ? t('Offline. Workout changes are saved on this device.') :
+          expired ? t('Sign in again to sync your saved changes.') :
+          pending.length ? (pending.length === 1 ? t('1 workout waiting to sync.') : t('{n} workouts waiting to sync.', { n: pending.length })) :
+          setup === 'loading' ? t('Downloading workout history for offline use…') :
+          t('Offline setup is waiting for the server.')}
       </p>
-      {expired && <button type="button" className="underline" onClick={logout}>Sign in again</button>}
+      {expired && <button type="button" className="underline" onClick={logout}>{t('Sign in again')}</button>}
       {blocked.map((row) => (
         <div key={row.id} className="space-y-2 rounded-md border border-border p-2">
-          <p>{row.workout?.name ?? 'Workout deletion'} · {row.problem.message}</p>
+          <p>{row.workout?.name ?? t('Workout deletion')} · {row.problem.message}</p>
           <div className="flex flex-wrap gap-3">
-            {row.workout && <Link className="underline" to={`/workouts/${row.id}/edit`}>Open local workout</Link>}
+            {row.workout && <Link className="underline" to={`/workouts/${row.id}/edit`}>{t('Open local workout')}</Link>}
             {row.problem.status === 422 ? (
-              <button type="button" className="underline" onClick={() => act(() => retryRejectedWorkout(row.id))}>Retry corrected workout</button>
+              <button type="button" className="underline" onClick={() => act(() => retryRejectedWorkout(row.id))}>{t('Retry corrected workout')}</button>
             ) : (
               <>
-                {row.workout && <button type="button" className="underline" onClick={() => act(() => resolveWorkoutConflict(row.id, true))}>Sync as a separate workout</button>}
+                {row.workout && <button type="button" className="underline" onClick={() => act(() => resolveWorkoutConflict(row.id, true))}>{t('Sync as a separate workout')}</button>}
                 <button type="button" className="underline" onClick={() => {
-                  if (window.confirm('Discard pending changes and keep the server version?')) {
+                  if (window.confirm(t('Discard pending changes and keep the server version?'))) {
                     void act(() => resolveWorkoutConflict(row.id, false));
                   }
-                }}>Keep server version</button>
+                }}>{t('Keep server version')}</button>
               </>
             )}
           </div>

@@ -6,9 +6,9 @@ test.describe('exercise picker', () => {
   test('search filters the list, empty search explains itself, picked exercise is marked', async ({ app: page }, testInfo) => {
     await waitForSyncIdle(page);
     await startWorkout(page, testName('Picker'));
-    await page.getByRole('button', { name: 'Add exercise' }).tap();
+    await page.getByRole('button', { name: 'Aggiungi esercizio' }).tap();
 
-    const search = page.getByLabel('Search exercises');
+    const search = page.getByLabel('Cerca esercizi');
     await expect(search).toBeFocused();
     const all = page.locator('ul li button');
     await expect(all.first()).toBeVisible();
@@ -16,30 +16,30 @@ test.describe('exercise picker', () => {
     expect(total).toBeGreaterThan(5);
 
     await search.fill('squat');
-    await expect(page.getByRole('button', { name: /^Back Squat/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Bench Press/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Squat/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Panca piana/ })).toHaveCount(0);
     expect(await all.count()).toBeLessThan(total);
     await snap(page, testInfo, 'picker-filtered');
 
     await search.fill('zzzz-no-such-exercise');
-    await expect(page.getByText(/No exercises match/)).toBeVisible();
+    await expect(page.getByText(/Nessun esercizio per/)).toBeVisible();
     await snap(page, testInfo, 'picker-empty');
 
     await search.fill('Bench');
-    await page.getByRole('button', { name: /^Bench Press/ }).first().tap();
-    await expect(page.getByRole('button', { name: 'Remove Bench Press' })).toBeVisible();
+    await page.getByRole('button', { name: /^Panca piana/ }).first().tap();
+    await expect(page.getByRole('button', { name: 'Togli Panca piana' })).toBeVisible();
 
     // reopen: already-added exercise is flagged
-    await page.getByRole('button', { name: 'Add exercise' }).tap();
-    await page.getByLabel('Search exercises').fill('Bench');
-    await expect(page.getByRole('button', { name: /^Bench Press/ }).first().getByText('Added')).toBeVisible();
+    await page.getByRole('button', { name: 'Aggiungi esercizio' }).tap();
+    await page.getByLabel('Cerca esercizi').fill('Bench');
+    await expect(page.getByRole('button', { name: /^Panca piana/ }).first().getByText('Aggiunto')).toBeVisible();
   });
 
   test('every set field is a comfortable touch target', async ({ app: page }) => {
     await waitForSyncIdle(page);
     await startWorkout(page, testName('Touch'));
-    await addExercise(page, 'Bench Press');
-    for (const label of ['Set 1 reps', 'Set 1 weight (kg)', 'Remove set 1']) {
+    await addExercise(page, 'Panca piana');
+    for (const label of ['Serie 1 ripetizioni', 'Serie 1 peso (kg)', 'Elimina serie 1']) {
       const box = await page.getByLabel(label).boundingBox();
       expect(box, label).not.toBeNull();
       expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(40);

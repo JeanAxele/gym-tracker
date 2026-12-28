@@ -1,5 +1,6 @@
 // Templates API. Globals are immutable; personal templates are owner-only.
 
+import { t } from '@/lib/i18n.js';
 import client from './axiosClient.js';
 import { createLocalWorkout } from '../offline/workouts.js';
 import { localId } from '../offline/workoutStore.js';
@@ -41,7 +42,7 @@ export async function startTemplate(id) {
       .map(([key, value]) => [key.replace('target_', 'planned_'), value])),
   }));
   if (exercises.some((item) => item.exercise.is_active === false)) {
-    throw new Error('This template contains an archived exercise.');
+    throw new Error(t('This template contains an archived exercise.'));
   }
   return createLocalWorkout({ name: template.name, exercises, source_template_id: template.id });
 }

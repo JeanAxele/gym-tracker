@@ -914,7 +914,9 @@ Template ids, and never bypasses ownership or ambiguity.
 Primary STT is the browser Web Speech API (`SpeechRecognition` /
 `webkitSpeechRecognition`), `continuous = false`, final transcript only.
 Languages: `it-IT` and `en-US` (localStorage `gym.assistantLocale`; Italian
-default unless the browser language is English).
+default unless the browser language is English). This is the **voice** language;
+the app language is separate (localStorage `gym.language`, English default,
+`frontend/src/lib/i18n.js` + `it.js`). Both are in the Settings sheet of the header.
 
 The assistant sheet **always** has a typed input. Missing API, denied mic,
 or LAN HTTP (no secure context) → type-only mode. Manual editor controls

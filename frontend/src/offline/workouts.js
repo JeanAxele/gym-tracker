@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import client from '../api/axiosClient.js';
 import { getToken } from '../utils/storage.js';
 import { toDateInputValue } from '../utils/format.js';
@@ -20,7 +21,7 @@ export function subscribeToSync(listener) {
 
 function account() {
   const profile = getLocalProfile();
-  if (!profile) throw new Error('Sign in online to set up workout storage.');
+  if (!profile) throw new Error(t('Sign in online to set up workout storage.'));
   return {
     key: [client.defaults.baseURL, profile.id, profile.email],
     token: getToken(),
@@ -33,7 +34,7 @@ function isCurrent(scope) {
 }
 
 function online(scope, method, url, data, options = {}) {
-  if (!isCurrent(scope)) throw new Error('Account changed');
+  if (!isCurrent(scope)) throw new Error(t('Account changed'));
   return client.request({ method, url, data, gymToken: scope.token, ...options });
 }
 
@@ -70,7 +71,7 @@ export async function getLocalWorkout(id) {
   const serverId = row?.serverId ?? Number(id);
   if (row?.dirty || (row && !row.workout) || (serverId < 0 && !row?.serverId) || (row?.workout && navigator.onLine === false)) {
     if (row?.workout) return row.workout;
-    throw new Error('Workout unavailable on this device.');
+    throw new Error(t('Workout unavailable on this device.'));
   }
   const path = '/workouts/' + serverId;
   try {
@@ -194,11 +195,11 @@ export async function editLocalWorkout(id, edit) {
   const scope = account();
   const state = await accountTransaction(scope.key);
   if (!findWorkout(state, id)?.revision && !findWorkout(state, id)?.dirty) await getLocalWorkout(id);
-  if (!isCurrent(scope)) throw new Error('Account changed');
+  if (!isCurrent(scope)) throw new Error(t('Account changed'));
   const result = await accountTransaction(scope.key, (current) => {
     const row = findWorkout(current, id);
     if (!row?.workout || (row.serverId && !row.revision)) {
-      throw new Error('Open the workout online once to enable offline editing.');
+      throw new Error(t('Open the workout online once to enable offline editing.'));
     }
     const result = edit(row, row.workout);
     row.version = (row.version ?? 0) + 1;
@@ -220,7 +221,7 @@ export async function resolveWorkoutConflict(id, keepCopy) {
   const scope = account();
   await accountTransaction(scope.key, (state) => {
     const row = state.workouts[id];
-    if (![404, 409].includes(row?.problem?.status)) throw new Error('No workout conflict to resolve.');
+    if (![404, 409].includes(row?.problem?.status)) throw new Error(t('No workout conflict to resolve.'));
     if (row.serverId && row.problem.status === 404) {
       state.summaries = state.summaries?.filter((item) => item.id !== row.serverId);
     }
@@ -258,7 +259,7 @@ export async function remoteWorkoutContext(id, exerciseId) {
   const scope = account();
   const row = findWorkout(await accountTransaction(scope.key), id);
   if (row?.dirty || (Number(id) < 0 && !row?.serverId)) {
-    throw new Error('Wait for the workout to sync before using this feature.');
+    throw new Error(t('Wait for the workout to sync before using this feature.'));
   }
   return {
     workoutId: row?.serverId ?? Number(id),

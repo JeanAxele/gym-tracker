@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from tests.helpers import add_we, bench_id, empty_workout, err, get_workout, ok
+from tests.helpers import add_we, bench_id, empty_workout, err, get_workout, ok, plank_id, squat_id
 
 
 def mutation(workout=None, **changes):
@@ -83,3 +83,30 @@ def test_existing_tree_updates_keep_ids_and_add_new_sets(client, user_a):
     deletion["workout"] = None
     assert ok(sync(client, user_a, deletion)) == {"workout": None}
     assert ok(sync(client, user_a, deletion)) == {"workout": None}
+
+
+def test_reorder_with_a_new_exercise_returns_the_new_order_and_a_usable_revision(client, user_a):
+    headers = user_a["headers"]
+    bench, squat, plank = bench_id(client, headers), squat_id(client, headers), plank_id(client, headers)
+    first = ok(sync(client, user_a, mutation({
+        "name": "Order", "date": "2026-12-28",
+        "exercises": [
+            {"exercise_id": bench, "sets": [{"reps": 5}]},
+            {"exercise_id": squat, "sets": [{"reps": 8}]},
+        ],
+    })))["workout"]
+    old_bench, old_squat = first["exercises"]
+    # Offline: a new exercise is added and moved to the top, the other two are swapped.
+    moved = ok(sync(client, user_a, mutation({
+        "name": "Order", "date": "2026-12-28",
+        "exercises": [
+            {"exercise_id": plank, "order_index": 0, "sets": [{"duration_seconds": 60}]},
+            {"id": old_squat["id"], "exercise_id": squat, "order_index": 1,
+             "sets": [{"id": old_squat["sets"][0]["id"], "reps": 8}]},
+            {"id": old_bench["id"], "exercise_id": bench, "order_index": 2,
+             "sets": [{"id": old_bench["sets"][0]["id"], "reps": 5}]},
+        ],
+    }, workout_id=first["id"], base_revision=first["revision"])))["workout"]
+    assert [row["exercise"]["id"] for row in moved["exercises"]] == [plank, squat, bench]
+    assert [row["id"] for row in moved["exercises"]][1:] == [old_squat["id"], old_bench["id"]]
+    assert get_workout(client, headers, first["id"])["revision"] == moved["revision"]

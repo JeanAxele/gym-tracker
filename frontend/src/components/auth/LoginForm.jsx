@@ -1,5 +1,6 @@
 // LoginForm - react-hook-form + zod validation, wired to AuthContext.login.
 
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -34,7 +35,7 @@ export default function LoginForm() {
       const redirectTo = location.state?.from?.pathname || '/home';
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setServerError(err?.message || 'Unable to sign in. Please try again.');
+      setServerError(err?.message || t('Unable to sign in. Please try again.'));
     }
   };
 
@@ -55,7 +56,7 @@ export default function LoginForm() {
         type="email"
         inputMode="email"
         autoComplete="email"
-        placeholder="you@example.com"
+        placeholder={t('you@example.com')}
         leftIcon={<Mail className="h-4 w-4" />}
         error={errors.email?.message}
         {...register('email')}
@@ -72,7 +73,7 @@ export default function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? t('Hide password') : t('Show password')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -82,7 +83,7 @@ export default function LoginForm() {
       />
 
       <AppButton type="submit" block size="lg" loading={isSubmitting} className="mt-2">
-        {isSubmitting ? 'Signing in…' : 'Sign in'}
+        {isSubmitting ? t('Signing in…') : t('Sign in')}
       </AppButton>
     </form>
   );

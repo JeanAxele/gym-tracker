@@ -9,7 +9,10 @@ import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 
+import { language } from './lib/i18n.js';
 import './styles/global.css';
+
+document.documentElement.lang = language();
 
 // Provider order: Theme -> Auth -> Router.
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -26,6 +29,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch((error) => {
-    console.warn('Impossibile attivare la cache dell’app', error);
+    console.warn('Could not enable the app cache', error);
   });
 }

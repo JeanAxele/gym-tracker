@@ -1,5 +1,7 @@
 // Display formatters. Keep i18n-ready (use Intl APIs).
 
+import { localeTag } from '../lib/i18n.js';
+
 function calendarDateParts(value) {
   if (typeof value !== 'string') return null;
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -19,7 +21,7 @@ export function formatDate(value) {
   if (calendar) return calendar.reverse().join('/');
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('it-IT', {
+  return new Intl.DateTimeFormat(localeTag(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

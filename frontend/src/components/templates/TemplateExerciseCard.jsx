@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n.js';
+import { exerciseNameLabel, muscleGroupLabel } from '@/lib/exerciseNames.js';
 import { X } from 'lucide-react';
 import AppInput from '@/components/ui/AppInput.jsx';
 import { useDurationDraft, useKmDraft } from '@/hooks/useMetricDraft.js';
@@ -27,17 +29,17 @@ export default function TemplateExerciseCard({
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-semibold leading-tight">{field.name}</p>
+          <p className="truncate font-semibold leading-tight">{exerciseNameLabel(field.name)}</p>
           {field.muscle_group && (
             <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-              {field.muscle_group}
+              {muscleGroupLabel(field.muscle_group)}
             </p>
           )}
         </div>
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove ${field.name || 'exercise'}`}
+          aria-label={t('Remove {name}', { name: exerciseNameLabel(field.name) || t('exercise') })}
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -45,7 +47,7 @@ export default function TemplateExerciseCard({
       </div>
 
       <AppInput
-        label="Target sets"
+        label={t('Target sets')}
         type="number"
         inputMode="numeric"
         min="1"
@@ -56,7 +58,7 @@ export default function TemplateExerciseCard({
       {tracking.primary === 'reps' || tracking.secondaries.includes('reps') ? (
         <div className="grid grid-cols-2 gap-2">
           <AppInput
-            label="Reps min"
+            label={t('Reps min')}
             type="number"
             inputMode="numeric"
             min="1"
@@ -64,7 +66,7 @@ export default function TemplateExerciseCard({
             {...register(`${prefix}.target_reps_min`)}
           />
           <AppInput
-            label="Reps max"
+            label={t('Reps max')}
             type="number"
             inputMode="numeric"
             min="1"
@@ -77,7 +79,7 @@ export default function TemplateExerciseCard({
       {tracking.primary === 'duration' || tracking.secondaries.includes('duration') ? (
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">Duration min</p>
+            <p className="text-sm font-medium">{t('Duration min')}</p>
             <div className="flex gap-2">
               <AppInput
                 type="number"
@@ -100,7 +102,7 @@ export default function TemplateExerciseCard({
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">Duration max</p>
+            <p className="text-sm font-medium">{t('Duration max')}</p>
             <div className="flex gap-2">
               <AppInput
                 type="number"
@@ -133,7 +135,7 @@ export default function TemplateExerciseCard({
       {tracking.primary === 'distance' || tracking.secondaries.includes('distance') ? (
         <div className="grid grid-cols-2 gap-2">
           <AppInput
-            label="Distance min (km)"
+            label={t('Distance min (km)')}
             type="number"
             inputMode="decimal"
             min="0"
@@ -144,7 +146,7 @@ export default function TemplateExerciseCard({
             onBlur={kmMin.settle}
           />
           <AppInput
-            label="Distance max (km)"
+            label={t('Distance max (km)')}
             type="number"
             inputMode="decimal"
             min="0"
