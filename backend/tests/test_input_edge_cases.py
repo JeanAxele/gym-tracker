@@ -1,0 +1,81 @@
+"""Regressions for invalid or unusual input found on 2026-12-28.
+
+- Email case: phones capitalize the first letter, which used to fail login
+  or create a second account.
+- NaN / Infinity in a Set used to crash the 422 handler (500).
+- An id beyond SQLite's INTEGER range in the URL used to return 500.
+- A workout name made only of spaces was saved.
+"""
+
+import uuid
+
+from app.auth.models import User
+from app.core.security import hash_password
+from tests.helpers import PASSWORD, bench_id, err, ok, register_login
+
+
+def _email() -> str:
+    return f"case-{uuid.uuid4().hex[:10]}@gmail.com"
+
+
+def test_login_ignores_email_case(client):
+    email = _email()
+    register_login(client, email)
+    resp = client.post(
+        "/api/auth/login", json={"email": email.capitalize(), "password": PASSWORD}
+    )
+    assert ok(resp)["access_token"]
+
+
+def test_register_stores_lowercase_and_rejects_case_duplicate(client):
+    email = _email()
+    created = ok(
+        client.post(
+            "/api/auth/register", json={"email": email.upper(), "password": PASSWORD}
+        ),
+        201,
+    )
+    assert created["email"] == email
+    dup = client.post("/api/auth/register", json={"email": email, "password": PASSWORD})
+    err(dup, 409)
+
+
+def test_legacy_mixed_case_account_can_still_log_in(client, db):
+    email = f"Legacy-{uuid.uuid4().hex[:8]}@gmail.com"
+    db.add(User(email=email, hashed_password=hash_password(PASSWORD)))
+    db.commit()
+    resp = client.post(
+        "/api/auth/login", json={"email": email.lower(), "password": PASSWORD}
+    )
+    assert ok(resp)["access_token"]
+
+
+def test_nan_and_infinity_in_set_are_422_not_500(client, user_a):
+    ex = bench_id(client, user_a["headers"])
+    for bad in ("NaN", "Infinity", "-Infinity"):
+        body = (
+            '{"name":"a","exercises":[{"exercise_id":%d,"sets":[{"reps":5,"weight_kg":%s}]}]}'
+            % (ex, bad)
+        )
+        resp = client.post(
+            "/api/workouts",
+            content=body,
+            headers={**user_a["headers"], "Content-Type": "application/json"},
+        )
+        err(resp, 422)
+
+
+def test_huge_id_in_url_is_422_not_500(client, user_a):
+    resp = client.get("/api/workouts/99999999999999999999", headers=user_a["headers"])
+    err(resp, 422)
+
+
+def test_blank_workout_name_is_rejected_and_names_are_trimmed(client, user_a):
+    h = user_a["headers"]
+    err(client.post("/api/workouts", json={"name": "   "}, headers=h), 422)
+    created = ok(client.post("/api/workouts", json={"name": "  Push  "}, headers=h), 201)
+    assert created["name"] == "Push"
+    err(
+        client.patch(f"/api/workouts/{created['id']}", json={"name": " "}, headers=h),
+        422,
+    )

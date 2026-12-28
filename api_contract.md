@@ -6,6 +6,7 @@
 Base URL: /api
 
 Auth: POST /auth/register POST /auth/login GET /auth/me
+(email is case-insensitive; it is stored lowercase on register)
 
 Exercises: GET /exercises
 
@@ -17,6 +18,11 @@ Sets: POST /sets PUT /sets/{id} DELETE /sets/{id}
 Response Format:
 
 { "success": true, "data": {}, "error": null }
+
+Errors: request validation is 422 with an extra `details` list (NaN/Infinity
+inputs are echoed as strings). A number beyond the database range, such as a
+huge id in the URL, is 422 `"Value out of range"`. Workout names are trimmed;
+a blank name is 422.
 
 ## Offline workout synchronization
 

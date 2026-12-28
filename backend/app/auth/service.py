@@ -3,6 +3,7 @@
 Routes call into these functions; this module never touches FastAPI primitives.
 """
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -17,7 +18,10 @@ def register_user(db: Session, payload: UserCreate) -> User:
     Raises:
         ConflictError: if the email is already registered.
     """
-    existing = db.query(User).filter(User.email == payload.email).first()
+    # Case-insensitive: older rows may have been stored with capitals.
+    existing = (
+        db.query(User).filter(func.lower(User.email) == payload.email.lower()).first()
+    )
     if existing is not None:
         raise ConflictError("Email already registered")
 
@@ -36,7 +40,12 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
 
     Uses a constant-ish comparison flow to avoid leaking which side failed.
     """
-    user = db.query(User).filter(User.email == email).first()
+    user = (
+        db.query(User)
+        .filter(func.lower(User.email) == email.strip().lower())
+        .order_by(User.id)
+        .first()
+    )
     if user is None or not verify_password(password, user.hashed_password):
         raise AuthError("Invalid email or password")
     return user

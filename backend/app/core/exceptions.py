@@ -56,6 +56,17 @@ class RateLimitError(AppError):
     default_message = "Too many assistant requests"
 
 
+def _json_safe(value):
+    """Replace NaN/Infinity (valid in Python's JSON parser, invalid in output) with strings."""
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
 def _envelope(error: str) -> dict:
     return {"success": False, "data": None, "error": error}
 
@@ -86,7 +97,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "success": False,
                 "data": None,
                 "error": payload,
-                "details": jsonable_encoder(errors),
+                "details": _json_safe(jsonable_encoder(errors)),
             },
         )
 
@@ -94,6 +105,11 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _handle_http(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
         detail = exc.detail if isinstance(exc.detail, str) else "HTTP error"
         return JSONResponse(status_code=exc.status_code, content=_envelope(detail))
+
+    @app.exception_handler(OverflowError)
+    async def _handle_overflow(_request: Request, _exc: OverflowError) -> JSONResponse:
+        # e.g. an id far beyond SQLite's 64-bit INTEGER range in the URL.
+        return JSONResponse(status_code=422, content=_envelope("Value out of range"))
 
     @app.exception_handler(Exception)
     async def _handle_generic(_request: Request, _exc: Exception) -> JSONResponse:

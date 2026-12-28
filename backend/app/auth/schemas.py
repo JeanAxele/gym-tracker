@@ -5,21 +5,30 @@ Pydantic does most of the validation work (email format, password length, etc.).
 """
 
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+
+
+def _normalize_email(value: str) -> str:
+    """Emails are case-insensitive for login: phones often capitalize the first letter."""
+    return value.strip().lower()
+
+
+LoginEmail = Annotated[EmailStr, AfterValidator(_normalize_email)]
 
 
 class UserCreate(BaseModel):
     """Registration payload."""
 
-    email: EmailStr
+    email: LoginEmail
     password: str = Field(min_length=8, max_length=128)
 
 
 class UserLogin(BaseModel):
     """Login payload."""
 
-    email: EmailStr
+    email: LoginEmail
     password: str = Field(min_length=1, max_length=128)
 
 
