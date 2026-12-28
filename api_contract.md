@@ -1,22 +1,115 @@
-> **STALE / dangerous.** `POST /sets` and `PUT /sets/{id}` do **not** exist.
-> Authoritative surface: `docs/AI_HANDOFF.md` §2.6. Granular Set APIs only.
-
 # API Contract
 
-Base URL: /api
+Checked against the routers in `backend/app/*/routes.py`. The running backend
+serves the full generated schema at `/docs`.
 
-Auth: POST /auth/register POST /auth/login GET /auth/me
+- Base URL: `/api`
+- Auth: `Authorization: Bearer <jwt>` on every endpoint except `GET /health`,
+  `POST /auth/register` and `POST /auth/login`.
+- Success status is 200 unless the table says 201. Deletes return 200 with `data: null`.
 
-Exercises: GET /exercises
+## Response format
 
-Workouts: GET /workouts POST /workouts GET /workouts/{id} PUT
-/workouts/{id} DELETE /workouts/{id}
-
-Sets: POST /sets PUT /sets/{id} DELETE /sets/{id}
-
-Response Format:
-
+```json
 { "success": true, "data": {}, "error": null }
+```
+
+Errors use the same envelope with `success: false`, `data: null` and a message in `error`:
+
+| Status | Meaning |
+| --- | --- |
+| 401 | Wrong credentials, missing or expired token |
+| 404 | Not found, or owned by another user (never 403) |
+| 409 | Conflict: email, exercise, synonym or template name already used, or a sync conflict |
+| 422 | Validation error. Request-schema errors also include a `details` array |
+| 429 | Too many `/assistant/interpret` calls (default 20 per minute per user) |
+
+## Auth
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/auth/register` | 201. `{ email, password }`, password 8–128 characters |
+| POST | `/auth/login` | Returns `{ access_token, token_type }` |
+| GET | `/auth/me` | Current user |
+
+## Exercises
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/exercises` | Active global exercises plus the caller's own |
+| GET | `/exercises/last-weights` | `?ids=1,2&exclude_workout_id=3`. Latest `weight_kg` per exercise, `null` if none |
+| POST | `/exercises/resolve` | `{ query, locale? }`. Exact name or synonym: `resolved`, `ambiguous` or `not_found`, always HTTP 200 |
+| POST | `/exercises` | 201. Personal exercise. `name` and `primary_tracking_type` (`reps`, `duration`, `distance`) required; `secondary_tracking_types`, `muscle_group`, `synonyms` optional |
+| PATCH | `/exercises/{exercise_id}` | Personal only. Tracking cannot change once a set is recorded |
+| POST | `/exercises/{exercise_id}/archive` | Personal only, idempotent. There is no DELETE |
+
+## Workouts
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/workouts` | Summaries, newest first, no pagination |
+| GET | `/workouts/active` | Summaries with `ended_at` null; always a list |
+| POST | `/workouts` | 201. `{ name, date?, exercises? }`. Without sets it is active; with sets it is stored as already completed |
+| POST | `/workouts/sync` | Offline synchronization, see below |
+| GET | `/workouts/{workout_id}` | Full detail plus `revision` |
+| PUT | `/workouts/{workout_id}` | Full update; matched child ids are kept, omitted children are removed |
+| PATCH | `/workouts/{workout_id}` | `name` and `date` only |
+| DELETE | `/workouts/{workout_id}` | Deletes the workout with its exercises and sets |
+| POST | `/workouts/{workout_id}/complete` | Sets `ended_at` once; idempotent |
+| POST | `/workouts/{workout_id}/exercises` | 201. `{ exercise_id, order_index? }`, creates no sets |
+| POST | `/workouts/{workout_id}/exercises/reorder` | `{ ids }`: all the workout exercise ids in the new order |
+| POST | `/workouts/{workout_id}/save-as-template` | 201. Optional `{ name }`. Targets come from the recorded sets |
+| DELETE | `/workout-exercises/{workout_exercise_id}` | Removes the exercise and its sets |
+
+## Sets
+
+There is no `POST /sets` and no `PUT /sets/{id}`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/workout-exercises/{workout_exercise_id}/sets` | 201. Creates one set |
+| POST | `/workout-exercises/{workout_exercise_id}/sets/reorder` | `{ ids }`: all the set ids in the new order |
+| PATCH | `/sets/{set_id}` | Partial update |
+| DELETE | `/sets/{set_id}` | Deletes one set |
+
+Set fields, all optional except the primary metric of the exercise:
+
+- `reps`, `duration_seconds`, `distance_meters`: integers greater than 0.
+- `weight_kg`: 0 or more, at most 2 decimals. 0 is different from `null`.
+- `rpe`: 0–10 in steps of 0.5. `rir`: 0–5, where 5 means "5+".
+- `set_type`: `warmup`, `working` (default) or `dropset`.
+- `order_index`: position, defaults to the end.
+
+## Templates
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/templates` | Global templates plus the caller's own, summaries only |
+| POST | `/templates` | 201. `{ name, exercises? }`, each exercise with `exercise_id`, `target_sets` and optional min/max target pairs |
+| POST | `/templates/resolve` | `{ query, scope? }`, scope `any` (default), `personal` or `global`. Same statuses as exercise resolve |
+| GET | `/templates/{template_id}` | Full detail |
+| PATCH | `/templates/{template_id}` | Personal only. Sending `exercises` replaces the whole list |
+| DELETE | `/templates/{template_id}` | Personal only. Workouts already started keep their plan |
+| POST | `/templates/{template_id}/personalize` | 201. Copies a global template. Optional `{ name }` |
+| POST | `/templates/{template_id}/start` | 201. Creates an active workout with `planned_*` values and no sets |
+
+## Assistant
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/assistant/interpret` | `{ text, workout_id?, focus_workout_exercise_id?, locale? }`, text up to 500 characters. Never writes |
+| POST | `/assistant/execute` | `{ commands }`, at most 8 by default. Runs them in order and stops at the first one that fails |
+
+- `interpret` answers with `status` = `ready`, `needs_clarification`, `unknown`, `unavailable` or
+  `error`. An exercise that is not in the catalog gives `unknown` with
+  `reason: "exercise_not_found"` and its name in `candidates`.
+- Command types: `create_session`, `add_exercise`, `record_set`, `finish_session`, `start_template`.
+- `execute` answers with `status` = `executed`, `needs_clarification` or `error`. Commands already
+  run before a failure are listed in `executed` and are not rolled back.
+
+## Health
+
+`GET /health` returns `{ status, env }`.
 
 ## Offline workout synchronization
 

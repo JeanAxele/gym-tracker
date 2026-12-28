@@ -48,6 +48,7 @@ and the HTML report goes to `playwright-report/`.
 | `reorder.spec.ts`         | Moving exercises, offline too, with sets kept in place                                     |
 | `rounds.spec.ts`          | Round timer for boxing and stretching, finishing with nothing logged                       |
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
+| `voice-mode.spec.ts`      | Voice plan, log, undo, ignored chatter, finish; losing signal turns voice off              |
 | `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap                        |
 | `language.spec.ts`        | English by default, Italian by choice, voice language kept apart                           |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
@@ -62,6 +63,9 @@ Tests run serially (one worker) because they share one account.
 
 ## CI
 
-`.github/workflows/e2e.yml` runs daily at 06:00 UTC (and on demand) against production.
-Add the repository secrets `E2E_EMAIL` and `E2E_PASSWORD`. The report and the video/trace folder
+`.github/workflows/ci.yml` runs this suite on every push and pull request, against a throwaway
+server and database. `auto-deploy.sh` requires that check.
+
+`.github/workflows/e2e.yml` runs it against production, only when started by hand.
+It needs the repository secrets `E2E_EMAIL` and `E2E_PASSWORD`. The report and the video/trace folder
 are uploaded as artifacts (14 days).

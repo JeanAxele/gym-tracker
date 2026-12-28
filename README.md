@@ -5,7 +5,7 @@ a FastAPI modular monolith backend and a Vite + React JavaScript frontend.
 
 > [Offline setup and verification](docs/OFFLINE.md).
 > Canonical project state: [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md).
-> Current status: **Phase 8 (AI Readiness) and Phase 9 (Voice Assistant) are implemented.**
+> Current status: **the planned roadmap (Phases 1–9) is complete**, see [docs/project-status.md](docs/project-status.md).
 
 ---
 
@@ -18,7 +18,7 @@ gym-tracker-app/
 │   │   ├── core/            config, db, security, deps, response envelope, exceptions
 │   │   ├── auth/            User model, JWT register/login/me
 │   │   ├── exercises/       seeded catalog and personal exercises
-│   │   ├── workouts/        Workout, WorkoutExercise, Set + CRUD
+│   │   ├── workouts/        Workout, WorkoutExercise, Set + CRUD, offline sync
 │   │   ├── templates/       workout templates and session creation
 │   │   ├── commands/        validated commands for workout logging
 │   │   ├── assistant/       assistant interpretation and execution
@@ -27,6 +27,8 @@ gym-tracker-app/
 │   ├── alembic/             migration environment + versions/
 │   ├── alembic.ini          Alembic config (URL comes from app settings)
 │   ├── scripts/seed_db.py   CLI: python -m scripts.seed_db
+│   ├── site_entry.py        production entrypoint: API + built frontend
+│   ├── tests/               pytest suite
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   ├── docker-compose.yml
@@ -35,16 +37,23 @@ gym-tracker-app/
 │   ├── src/
 │   │   ├── api/             Axios client + per-resource modules
 │   │   ├── context/         AuthContext, ThemeContext
-│   │   ├── hooks/           useAuth, useTheme, useAsync
-│   │   ├── routes/          AppRoutes, ProtectedRoute
-│   │   ├── pages/           Login, Register, Home, WorkoutEditor, WorkoutDetail, 404
-│   │   ├── components/      layout, auth, workouts, ui
-│   │   ├── styles/          theme.css (CSS vars), global.css (mobile-first)
+│   │   ├── hooks/           auth, theme, timers, voice mode, local history
+│   │   ├── lib/             tracking, history, timers, voice, translations (+ Vitest tests)
+│   │   ├── offline/         IndexedDB workout store and sync
+│   │   ├── routes/          AppRoutes, ProtectedRoute, PublicRoute
+│   │   ├── pages/           Login, Register, Home, workouts, templates, 404
+│   │   ├── components/      layout, auth, workouts, templates, assistant, ui
+│   │   ├── styles/          global.css (Tailwind + CSS variables)
 │   │   └── utils/           storage.js, format.js
 │   ├── index.html
+│   ├── service-worker.js    PWA service worker template
+│   ├── pwa-build.js         Vite plugin that generates sw.js
 │   ├── vite.config.js
 │   ├── package.json
 │   └── .env.example
+├── e2e/                     Playwright suite (see e2e/README.md)
+├── scripts/                 deploy scripts for the server
+├── docs/                    status, handoff, offline guide, reports
 ├── PRD.md                   product requirements
 ├── architecture.md          architecture + DB schema
 ├── api_contract.md          REST endpoints + envelope
@@ -76,7 +85,7 @@ gym-tracker-app/
   A single `get_current_user` dependency is reused by every protected route.
 - **Seed mechanism**: `app/seed/exercises_seed.py` is the single source of truth for
   the predefined exercise catalog. `app/seed/seeder.py:run_seed(db)` is idempotent
-  (skips existing rows by name) and is invoked from `scripts/seed_db.py`.
+  (skips existing rows by slug) and is invoked from `scripts/seed_db.py`.
 - **Config**: `pydantic-settings` reads `.env`, never hardcodes secrets. Only
   `.env.example` is committed.
 
@@ -86,17 +95,20 @@ gym-tracker-app/
   scaffolding cost we don't yet need. The folder structure is designed to make
   a future TS migration mechanical.
 - **Mobile-first**: target device is the Galaxy S21 (360x800). The CSS uses
-  `dvh` units, safe-area insets, and a 480px max-width container. All tap
-  targets are at least 44px tall.
-- **Dark mode**: a `ThemeContext` flips `data-theme` on `<html>` and persists
+  `dvh` units, safe-area insets, and a 448px max-width container. Main tap
+  targets are about 44px tall.
+- **Dark mode**: a `ThemeContext` toggles the `dark` class on `<html>` and persists
   the choice in `localStorage`. All colors come from CSS variables in
-  `styles/theme.css`, so adding/refining themes never touches components.
+  `styles/global.css`, so adding/refining themes never touches components.
 - **HTTP layer**: a single Axios instance in `api/axiosClient.js` attaches the
   JWT bearer, unwraps the `{success,data,error}` envelope, and handles 401
   globally. Per-resource modules (`auth.js`, `workouts.js`, ...) are thin.
-- **Routing**: `react-router-dom` v6 nested routes; a `ProtectedRoute` guard
+- **Routing**: `react-router-dom` v7 nested routes; a `ProtectedRoute` guard
   redirects to `/login` when there is no token.
-- **Tests**: backend `pytest` (isolated SQLite) and frontend `npm test` (Vitest). See below.
+- **Offline**: production builds are an installable PWA. Workouts are edited in
+  IndexedDB and synced through `POST /api/workouts/sync`.
+- **Language**: English by default, Italian by choice (`lib/i18n.js`, `lib/it.js`).
+- **Tests**: backend `pytest` (isolated SQLite), frontend `npm test` (Vitest) and Playwright in `e2e/`. See below.
 
 ---
 
@@ -169,6 +181,9 @@ npm test
 npm run build
 ```
 
+The browser suite is described in [e2e/README.md](e2e/README.md). CI runs all three on every push
+and pull request.
+
 ### Docker (backend)
 
 ```bash
@@ -184,7 +199,8 @@ enabled when you migrate.
 
 ## 4. API contract (recap)
 
-Selected endpoints are listed below. The running backend exposes the full API at `/docs`.
+Selected endpoints are listed below. The full list is in [api_contract.md](api_contract.md) and,
+with the backend running, at `/docs`.
 
 All responses follow `{ success: boolean, data: any, error: string | null }`.
 Pydantic request-validation 422 also includes a `details` array (intentional exception).
@@ -201,6 +217,7 @@ Pydantic request-validation 422 also includes a `details` array (intentional exc
 | GET | `/api/workouts` | yes | List the user's sessions |
 | GET | `/api/workouts/active` | yes | List active sessions |
 | POST | `/api/workouts` | yes | Create a session |
+| POST | `/api/workouts/sync` | yes | Sync a workout edited offline |
 | GET | `/api/workouts/{workout_id}` | yes | Get a session |
 | PUT | `/api/workouts/{workout_id}` | yes | Update a session with nested exercises and sets |
 | PATCH | `/api/workouts/{workout_id}` | yes | Update session metadata |
@@ -256,6 +273,9 @@ Per [agents.md](agents.md):
 
 - **Workout tracking** supports sessions, granular exercise and set editing, and reusable templates.
 - **Phase 8 — AI Readiness** adds exercise and template name resolution, active session lookup, and validated commands for workout logging.
-- **Phase 9 — Voice Assistant** accepts speech in supported browsers or typed text from Home and the session editor. The assistant previews commands before the user confirms execution. Interpretation uses OpenAI and requires `OPENAI_API_KEY` in the backend environment.
+- **Phase 9 — Voice Assistant** accepts speech in supported browsers or typed text from Home and the session editor. Adding exercises and sets runs at once; creating, starting from a template and finishing ask for confirmation. Common Italian and English phrases are understood without any key; `OPENAI_API_KEY` in the backend environment is optional and handles the rest.
+- **Voice mode** runs a whole workout hands-free from Home or the session editor. It needs a connection.
+- **Offline workouts**, rest and round timers, exercise reordering, last session, volume and personal records.
+- **Deploy**: `scripts/auto-deploy.sh` runs on the server and publishes a new `main` commit only after its CI checks pass, with rollback on failure.
 
-See [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) §§2.16–2.17 for implementation details and §8 for the roadmap.
+See [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) §§2.16–2.20 for implementation details and §8 for the roadmap.
