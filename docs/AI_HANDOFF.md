@@ -131,6 +131,9 @@ Hard rules already followed by the codebase:
 - `POST /api/auth/register` → creates user, 201, returns `UserOut`.
 - `POST /api/auth/login` → returns `{ access_token, token_type }`.
 - `GET /api/auth/me` → returns current user, requires bearer token.
+- Emails are case-insensitive: register/login lowercase the address, and lookups use
+  `lower(email)` so older mixed-case rows still log in (oldest account wins on a case clash).
+  Stored emails are never rewritten. (2026-12-28)
 - Password hashing via passlib/bcrypt; JWT signed HS256 with `sub = user.id`, expiry from
   `JWT_EXPIRE_MINUTES` (default 60).
 - `app/core/dependencies.py::get_current_user` resolves the bearer token to a `User`.

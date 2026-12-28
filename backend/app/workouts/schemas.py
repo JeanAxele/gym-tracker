@@ -18,7 +18,7 @@ the service layer because it depends on `exercise_tracking`.
 from datetime import date as _date
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Annotated, Optional
 
 from pydantic import (
     BaseModel,
@@ -27,6 +27,7 @@ from pydantic import (
     field_serializer,
     field_validator,
     model_validator,
+    StringConstraints,
 )
 
 from app.core.utc import serialize_utc
@@ -283,10 +284,13 @@ class WorkoutExerciseCreate(BaseModel):
 
 # ---- Workout schemas -----------------------------------------------------
 
+# Display name: surrounding spaces are dropped, so "   " is rejected as empty.
+NameIn = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
 class WorkoutCreate(BaseModel):
     """Payload to create a workout (optionally with nested exercises and sets)."""
 
-    name: str = Field(min_length=1, max_length=120)
+    name: NameIn
     date: Optional[_date] = Field(
         default=None,
         description="Workout date (YYYY-MM-DD). Defaults to today server-side.",
@@ -303,7 +307,7 @@ class WorkoutUpdate(BaseModel):
     payload and are never rewritten by PUT.
     """
 
-    name: str = Field(min_length=1, max_length=120)
+    name: NameIn
     date: Optional[_date] = None
     exercises: list[WorkoutExerciseIn] = Field(default_factory=list)
 
@@ -311,7 +315,7 @@ class WorkoutUpdate(BaseModel):
 class WorkoutPatch(BaseModel):
     """Scalar-only Session update. Does not touch children or clocks."""
 
-    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    name: Optional[NameIn] = None
     date: Optional[_date] = None
 
 

@@ -4,6 +4,7 @@ A simple, mobile-first workout tracking web app for personal use. Full-stack sca
 a FastAPI modular monolith backend and a Vite + React JavaScript frontend.
 
 > [Offline setup and verification](docs/OFFLINE.md).
+> [Changelog](docs/CHANGELOG.md) · reports in `docs/reports/`.
 > Canonical project state: [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md).
 > Current status: **the planned roadmap (Phases 1–9) is complete**, see [docs/project-status.md](docs/project-status.md).
 

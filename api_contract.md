@@ -21,14 +21,14 @@ Errors use the same envelope with `success: false`, `data: null` and a message i
 | 401 | Wrong credentials, missing or expired token |
 | 404 | Not found, or owned by another user (never 403) |
 | 409 | Conflict: email, exercise, synonym or template name already used, or a sync conflict |
-| 422 | Validation error. Request-schema errors also include a `details` array |
+| 422 | Validation error. Request-schema errors also include a `details` array (`NaN` and `Infinity` are echoed as strings). A number beyond the database range, such as a huge id in the URL, gives `Value out of range` |
 | 429 | Too many `/assistant/interpret` calls (default 20 per minute per user) |
 
 ## Auth
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/auth/register` | 201. `{ email, password }`, password 8–128 characters |
+| POST | `/auth/register` | 201. `{ email, password }`, password 8–128 characters. The email is stored lowercase and compared ignoring case |
 | POST | `/auth/login` | Returns `{ access_token, token_type }` |
 | GET | `/auth/me` | Current user |
 
@@ -49,7 +49,7 @@ Errors use the same envelope with `success: false`, `data: null` and a message i
 | --- | --- | --- |
 | GET | `/workouts` | Summaries, newest first, no pagination |
 | GET | `/workouts/active` | Summaries with `ended_at` null; always a list |
-| POST | `/workouts` | 201. `{ name, date?, exercises? }`. Without sets it is active; with sets it is stored as already completed |
+| POST | `/workouts` | 201. `{ name, date?, exercises? }`. Without sets it is active; with sets it is stored as already completed. The name is trimmed and cannot be blank |
 | POST | `/workouts/sync` | Offline synchronization, see below |
 | GET | `/workouts/{workout_id}` | Full detail plus `revision` |
 | PUT | `/workouts/{workout_id}` | Full update; matched child ids are kept, omitted children are removed |

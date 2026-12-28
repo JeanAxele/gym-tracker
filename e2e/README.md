@@ -51,6 +51,7 @@ and the HTML report goes to `playwright-report/`.
 | `voice-mode.spec.ts`      | Voice plan, log, undo, ignored chatter, finish; losing signal turns voice off              |
 | `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap                        |
 | `language.spec.ts`        | English by default, Italian by choice, voice language kept apart                           |
+| `manual-comfort.spec.ts`  | Weight buttons, unusual weight warning, a rest for each exercise                          |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
 
 ## Test data hygiene

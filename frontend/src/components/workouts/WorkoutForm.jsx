@@ -40,6 +40,7 @@ export default function WorkoutForm({
   onRowRemove,
   onRowLeave,
   onRowConfirm,
+  onAdjustWeight,
   rest,
   lastTime,
   onAddRow,
@@ -204,6 +205,10 @@ export default function WorkoutForm({
                 onRowConfirm={(setIndex) =>
                   onRowConfirm?.(block.workout_exercise_id, setIndex)
                 }
+                onAdjustWeight={(setIndex, weight) =>
+                  onAdjustWeight(block.workout_exercise_id, setIndex, weight)
+                }
+                rest={isActive ? rest : undefined}
                 onAddRow={() => onAddRow(block.workout_exercise_id)}
                 onRemoveExercise={() => onRemoveExercise(block.workout_exercise_id)}
               />
