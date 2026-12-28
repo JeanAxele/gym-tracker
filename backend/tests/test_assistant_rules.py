@@ -110,6 +110,58 @@ def test_reps_only_and_duration():
     assert result.intents[0].duration_seconds == 60
 
 
+@pytest.mark.parametrize(
+    "text,count,reps,weight",
+    [
+        ("ho fatto 10 ripetizioni di panca a 60 chili", 1, 10, "60"),
+        ("10 ripetizioni di panca piana", 1, 10, None),
+        ("60 chili 10 ripetizioni", 1, 10, "60"),
+        ("panca 10 ripetizioni 60 chili", 1, 10, "60"),
+        ("3 serie di panca da 10 a 60", 3, 10, "60"),
+        ("tre serie da dieci di panca piana a sessanta chili", 3, 10, "60"),
+        ("panca 4x8 100 kg", 4, 8, "100"),
+    ],
+)
+def test_natural_word_order(text, count, reps, weight):
+    result = rules.interpret(text, ctx())
+    assert types(result) == ["record_set"] * count
+    assert result.intents[0].reps == reps
+    assert result.intents[0].weight_kg == (Decimal(weight) if weight else None)
+
+
+@pytest.mark.parametrize(
+    "text,count,seconds",
+    [
+        ("plank un minuto e mezzo", 1, 90),
+        ("plank un minuto e 30", 1, 90),
+        ("plank 1 minuto e 15 secondi", 1, 75),
+        ("plank mezzo minuto", 1, 30),
+        ("plank 3 serie da 60 secondi", 3, 60),
+        ("plank 3 serie da un minuto e mezzo", 3, 90),
+    ],
+)
+def test_durations(text, count, seconds):
+    result = rules.interpret(text, ctx(session=("Plank",)))
+    assert types(result) == ["record_set"] * count
+    assert result.intents[0].duration_seconds == seconds
+    assert result.intents[0].reps is None
+
+
+@pytest.mark.parametrize(
+    "text,meters",
+    [("treadmill 5 chilometri", 5000), ("treadmill 2,5 km", 2500), ("treadmill 800 metri", 800)],
+)
+def test_distances(text, meters):
+    context = {**ctx(session=("Treadmill",)), "catalog": [{"name": "Treadmill", "synonyms": []}]}
+    result = rules.interpret(text, context)
+    assert types(result) == ["record_set"]
+    assert result.intents[0].distance_meters == meters
+
+
+def test_sets_by_reps_without_units_is_never_guessed():
+    assert rules.interpret("squat 4 per 8", ctx(session=("Back Squat",))) is None
+
+
 def test_incremental_phrases():
     another = rules.interpret("un'altra serie", ctx()).intents[0]
     assert another.use_last_reps and another.use_last_weight
@@ -118,6 +170,8 @@ def test_incremental_phrases():
     assert same.reps == 8 and same.use_last_weight and not same.use_last_reps
     more = rules.interpret("5 chili in più", ctx()).intents[0]
     assert more.weight_delta_kg == Decimal("5") and more.use_last_reps
+    half = rules.interpret("2 chili e mezzo in più", ctx()).intents[0]
+    assert half.weight_delta_kg == Decimal("2.5")
     less = rules.interpret("2,5 kg in meno", ctx()).intents[0]
     assert less.weight_delta_kg == Decimal("-2.5")
 

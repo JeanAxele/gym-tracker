@@ -15,6 +15,7 @@ import AppButton, { buttonVariants } from '@/components/ui/AppButton.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
 import { createdWorkoutId } from '@/lib/assistant.js';
 import { cn } from '@/lib/utils.js';
+import useLocalHistory from '@/hooks/useLocalHistory.js';
 import WorkoutList from '@/components/workouts/WorkoutList.jsx';
 
 export default function HomePage() {
@@ -25,6 +26,7 @@ export default function HomePage() {
 
   const { data: workouts, error, loading, reload } = useAsync(listWorkouts, []);
   const online = useOnlineStatus();
+  const history = useLocalHistory();
 
   const handleAssistantExecuted = (executeResult) => {
     const created = createdWorkoutId(executeResult);
@@ -38,11 +40,11 @@ export default function HomePage() {
   return (
     <PageContainer className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <p className="text-sm text-muted-foreground">Welcome back Soldier!</p>
-          <h1 className="text-2xl font-bold capitalize tracking-tight">{name}</h1>
+          <h1 className="truncate text-2xl font-bold capitalize tracking-tight">{name}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setAssistantOpen(true)}
@@ -97,7 +99,7 @@ export default function HomePage() {
           </Link>
         </StatusView>
       ) : (
-        <WorkoutList workouts={workouts} />
+        <WorkoutList workouts={workouts} history={history} />
       )}
 
       <VoiceAssistantSheet

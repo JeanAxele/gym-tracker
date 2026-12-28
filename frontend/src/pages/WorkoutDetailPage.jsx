@@ -27,8 +27,10 @@ import AppButton, { buttonVariants } from '@/components/ui/AppButton.jsx';
 import Modal from '@/components/ui/Modal.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import { cn } from '@/lib/utils.js';
+import useLocalHistory from '@/hooks/useLocalHistory.js';
+import { formatVolume, recordSetId, workoutTotals } from '@/lib/history.js';
 
-function ExerciseSection({ workoutExercise }) {
+function ExerciseSection({ workoutExercise, recordId }) {
   const { exercise, sets = [] } = workoutExercise;
   const orderedSets = [...sets].sort((a, b) => a.order_index - b.order_index);
   const hint = formatPlannedHint(workoutExercise);
@@ -61,6 +63,11 @@ function ExerciseSection({ workoutExercise }) {
             >
               <span className="font-medium text-muted-foreground">
                 Set {index + 1}
+                {set.id === recordId && (
+                  <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                    New record
+                  </span>
+                )}
               </span>
               <span className="font-semibold tabular-nums">
                 {formatSetLine(set)}
@@ -119,6 +126,8 @@ export default function WorkoutDetailPage() {
     ? [...(workout.exercises || [])].sort((a, b) => a.order_index - b.order_index)
     : [];
   const isActive = workout?.ended_at == null;
+  const history = useLocalHistory();
+  const totals = workoutTotals(workout);
 
   return (
     <PageContainer className="flex flex-col gap-6">
@@ -156,7 +165,7 @@ export default function WorkoutDetailPage() {
         <>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{workout.name}</h1>
+              <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight">{workout.name}</h1>
               <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {isActive ? 'Active' : 'Completed'}
               </span>
@@ -165,6 +174,13 @@ export default function WorkoutDetailPage() {
               <Calendar className="h-4 w-4" aria-hidden="true" />
               {formatDate(workout.date)}
             </p>
+            {totals.sets > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {totals.exercises} {totals.exercises === 1 ? 'exercise' : 'exercises'} · {totals.sets}{' '}
+                {totals.sets === 1 ? 'set' : 'sets'}
+                {totals.volume > 0 && ` · ${formatVolume(totals.volume)} lifted`}
+              </p>
+            )}
           </div>
 
           {actionError && (
@@ -203,7 +219,11 @@ export default function WorkoutDetailPage() {
           {orderedExercises.length > 0 ? (
             <div className="flex flex-col gap-3">
               {orderedExercises.map((we) => (
-                <ExerciseSection key={we.id} workoutExercise={we} />
+                <ExerciseSection
+                  key={we.id}
+                  workoutExercise={we}
+                  recordId={recordSetId(history, workout, we)}
+                />
               ))}
             </div>
           ) : (

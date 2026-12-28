@@ -9,6 +9,7 @@ import AppButton from '@/components/ui/AppButton.jsx';
 import ExerciseFieldCard from './ExerciseFieldCard.jsx';
 import ExercisePicker from './ExercisePicker.jsx';
 import { formatPlannedHint } from '@/lib/tracking.js';
+import { formatClock, REST_OPTIONS } from '@/lib/restTimer.js';
 
 const NAME_SUGGESTIONS = [
   'Chest Day',
@@ -35,6 +36,10 @@ export default function WorkoutForm({
   onRowChange,
   onRowCommit,
   onRowRemove,
+  onRowLeave,
+  onRowConfirm,
+  rest,
+  lastTime,
   onAddRow,
   onAskAssistant,
   onFinish,
@@ -63,6 +68,7 @@ export default function WorkoutForm({
           <AppInput
             label="Workout name"
             placeholder="e.g. Push Day"
+            maxLength={120}
             autoComplete="off"
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
@@ -111,13 +117,30 @@ export default function WorkoutForm({
           <span className="text-xs text-muted-foreground">{exercises.length}</span>
         </div>
 
+        {isActive && rest && (
+          <label className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            Rest timer after each set
+            <select
+              value={rest.length}
+              onChange={(e) => rest.choose(Number(e.target.value))}
+              className="h-11 rounded-lg border border-input bg-background px-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {[...new Set([...REST_OPTIONS, rest.length])].sort((a, b) => a - b).map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds ? formatClock(seconds) : 'Off'}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         {exercises.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-10 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Dumbbell className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Add exercises. Planned rows stay local until you record a set.
+              Add your first exercise. A set is saved when it shows the check mark.
             </p>
           </div>
         ) : (
@@ -128,6 +151,7 @@ export default function WorkoutForm({
                 exercise={block.exercise}
                 rows={block.rows}
                 plannedHint={formatPlannedHint(block)}
+                lastTime={lastTime?.(block.exercise.id)}
                 busy={busy}
                 onAskAssistant={
                   onAskAssistant
@@ -142,6 +166,12 @@ export default function WorkoutForm({
                 }
                 onRowRemove={(setIndex) =>
                   onRowRemove(block.workout_exercise_id, setIndex)
+                }
+                onRowLeave={(setIndex) =>
+                  onRowLeave?.(block.workout_exercise_id, setIndex)
+                }
+                onRowConfirm={(setIndex) =>
+                  onRowConfirm?.(block.workout_exercise_id, setIndex)
                 }
                 onAddRow={() => onAddRow(block.workout_exercise_id)}
                 onRemoveExercise={() => onRemoveExercise(block.workout_exercise_id)}

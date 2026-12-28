@@ -9,7 +9,7 @@ import {
   getWorkout,
   patchWorkout,
 } from '@/api/workouts.js';
-import { remoteWorkoutContext, subscribeToSync } from '@/offline/workouts.js';
+import { localHistory, remoteWorkoutContext, subscribeToSync } from '@/offline/workouts.js';
 import { localId } from '@/offline/workoutStore.js';
 import { getLastWeights } from '@/api/exercises.js';
 import { saveSet, deleteSet } from '@/api/sets.js';
@@ -19,6 +19,7 @@ import {
   emptyDraftRow,
   hasPrimaryValue,
   lastWeightMap,
+  setRowError,
   shouldPersistSet,
   rowsForWorkoutExercise,
   setWritePayload,
@@ -31,6 +32,10 @@ import WorkoutForm from '@/components/workouts/WorkoutForm.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
 import VoiceWorkoutPanel from '@/components/assistant/VoiceWorkoutPanel.jsx';
+import useLocalHistory from '@/hooks/useLocalHistory.js';
+import { lastSession, lastWeight } from '@/lib/history.js';
+import RestTimerBar from '@/components/workouts/RestTimerBar.jsx';
+import useRestTimer from '@/hooks/useRestTimer.js';
 import useVoiceWorkout from '@/hooks/useVoiceWorkout.js';
 import { preferredLocale } from '@/lib/speech.js';
 import { getAssistantLocale } from '@/utils/storage.js';
@@ -85,6 +90,34 @@ export default function WorkoutEditorPage() {
   const weightsRef = useRef({});
   weightsRef.current = weights;
 
+  // Prefill the last weight used, only in rows the user has not touched yet.
+  const suggestWeights = (map) => {
+    setWeights((current) => ({ ...current, ...map }));
+    const next = blocksRef.current.map((block) => ({
+      ...block,
+      rows: block.rows.map((row) => {
+        const suggested = map[block.exercise.id];
+        if (row.set_id || touchedRows.current.has(row.clientKey) || suggested == null) return row;
+        return { ...row, weight_kg: suggested };
+      }),
+    }));
+    blocksRef.current = next;
+    setBlocks(next);
+  };
+
+  // The server answer when there is one, otherwise what this phone remembers.
+  const fetchLastWeights = async (ids) => {
+    try {
+      return await getLastWeights(ids, workout.id);
+    } catch {
+      const known = await localHistory().catch(() => []);
+      return ids.map((exerciseId) => ({
+        exercise_id: exerciseId,
+        weight_kg: lastWeight(known, workout, exerciseId),
+      }));
+    }
+  };
+
   useEffect(() => {
     if (!workout) return undefined;
     setName(workout.name);
@@ -96,20 +129,9 @@ export default function WorkoutEditorPage() {
       setBlocks(next);
     }
     const ids = (workout.exercises || []).map((we) => we.exercise.id);
-    getLastWeights(ids, workout.id).then((rows) => {
+    fetchLastWeights(ids).then((rows) => {
       if (cancelled) return;
-      const map = lastWeightMap(rows);
-      setWeights(map);
-      const next = blocksRef.current.map((block) => ({
-        ...block,
-        rows: block.rows.map((row) => {
-          const suggested = map[block.exercise.id];
-          if (row.set_id || touchedRows.current.has(row.clientKey) || suggested == null) return row;
-          return { ...row, weight_kg: suggested };
-        }),
-      }));
-      blocksRef.current = next;
-      setBlocks(next);
+      suggestWeights(lastWeightMap(rows));
     }).catch(() => {});
     return () => {
       cancelled = true;
@@ -117,6 +139,25 @@ export default function WorkoutEditorPage() {
   }, [workout?.id]);
 
   const isActive = workout?.ended_at == null;
+  const rest = useRestTimer(id);
+  const history = useLocalHistory();
+  const restedRows = useRef(new Set());
+
+  // A set just typed is done when the focus leaves its row. Once per set: fixing a
+  // number later, or editing a set recorded earlier, must not restart the rest.
+  const handleRowLeave = (workoutExerciseId, setIndex) => {
+    const block = blocksRef.current.find((item) => item.workout_exercise_id === workoutExerciseId);
+    const row = block?.rows[setIndex];
+    if (!isActive || !row || row.clientKey.startsWith('set-') || restedRows.current.has(row.clientKey)) return;
+    if (!touchedRows.current.has(row.clientKey) && !row.set_id) return;
+    const tracking = trackingOf(block.exercise);
+    if (setRowError(row, tracking) || !hasPrimaryValue(row, tracking.primary)) return;
+    restedRows.current.add(row.clientKey);
+    rest.start();
+  };
+
+  const countSets = () =>
+    blocksRef.current.reduce((total, block) => total + block.rows.filter((row) => row.set_id).length, 0);
 
   // Re-read the Session and rebuild the blocks (assistant / voice writes).
   // setData alone is not enough: blocks are only built when the id changes.
@@ -165,8 +206,13 @@ export default function WorkoutEditorPage() {
     ),
     getExerciseNames: () =>
       blocksRef.current.map((block) => block.exercise?.name).filter(Boolean),
-    onWorkoutChanged: refreshWorkout,
+    onWorkoutChanged: async () => {
+      const before = countSets();
+      await refreshWorkout();
+      if (countSets() > before) rest.start(); // "fine serie"
+    },
     onFinished: async () => {
+      rest.stop();
       await refreshWorkout();
       navigate(`/workouts/${id}`, { replace: true });
     },
@@ -187,16 +233,30 @@ export default function WorkoutEditorPage() {
       setServerError('Workout name is required');
       return false;
     }
+    if (!date) {
+      setServerError('Date is required');
+      return false;
+    }
+    setServerError(null);
     if (trimmed === workout.name && date === toDateInputValue(workout.date)) return true;
     try {
-      setServerError(null);
       await patchWorkout(id, { name: trimmed, date });
+      // Keep the baseline current, or changing back to the first value looks like no change.
+      setData((current) => ({ ...current, name: trimmed, date }));
       return true;
     } catch (err) {
       setServerError(err?.message || 'Could not save name or date.');
       return false;
     }
   };
+
+  // Save the name shortly after typing stops: on a phone the app is often closed or
+  // locked without the field ever losing focus.
+  useEffect(() => {
+    if (!workout || !name.trim() || name.trim() === workout.name) return undefined;
+    const timer = window.setTimeout(() => void handleMetaBlur(), 600);
+    return () => window.clearTimeout(timer);
+  }, [name]);
 
   const handleAddExercise = async (exercise) => {
     setBusy(true);
@@ -206,8 +266,8 @@ export default function WorkoutEditorPage() {
       const next = [...blocksRef.current, ...buildBlocks({ exercises: [created] }, weights)];
       blocksRef.current = next;
       setBlocks(next);
-      void getLastWeights([exercise.id], id)
-        .then((rows) => setWeights((current) => ({ ...current, ...lastWeightMap(rows) })))
+      void fetchLastWeights([exercise.id])
+        .then((rows) => suggestWeights(lastWeightMap(rows)))
         .catch(() => {});
     } catch (err) {
       setServerError(err?.message || 'Could not add the exercise.');
@@ -248,11 +308,17 @@ export default function WorkoutEditorPage() {
     const row = block?.rows[setIndex];
     if (!row) return Promise.resolve(true);
     const tracking = trackingOf(block.exercise);
+    if (setRowError(row, tracking)) return Promise.resolve(false); // shown in the row
     if (!shouldPersistSet(row, tracking)) return Promise.resolve(true);
+    // A planned set is prefilled: leaving its field without a change is not doing it.
+    if (!row.set_id && !touchedRows.current.has(row.clientKey)) return Promise.resolve(true);
 
-    const primaryOk = hasPrimaryValue(row, tracking.primary);
-    const payload = primaryOk ? setWritePayload(row, tracking) : { weight_kg: Number(row.weight_kg) };
     const key = row.clientKey;
+    const recorded = Boolean(row.set_id ?? draftIds.current.get(key));
+    const primaryOk = hasPrimaryValue(row, tracking.primary);
+    const payload = primaryOk
+      ? setWritePayload(row, tracking, { recorded })
+      : { weight_kg: Number(row.weight_kg) };
     const signature = JSON.stringify(payload);
     if (lastWrites.current.get(key) === signature) return pendingWrites.current.get(key) ?? Promise.resolve(true);
     lastWrites.current.set(key, signature);
@@ -279,6 +345,15 @@ export default function WorkoutEditorPage() {
       if (success && pendingWrites.current.get(key) === write) pendingWrites.current.delete(key);
     });
     return write;
+  };
+
+  const handleRowConfirm = (workoutExerciseId, setIndex) => {
+    const block = blocksRef.current.find((item) => item.workout_exercise_id === workoutExerciseId);
+    const row = block?.rows[setIndex];
+    if (!row) return;
+    touchedRows.current.add(row.clientKey);
+    void handleRowCommit(workoutExerciseId, setIndex);
+    handleRowLeave(workoutExerciseId, setIndex); // starts the rest
   };
 
   const handleRowRemove = async (workoutExerciseId, setIndex) => {
@@ -340,6 +415,13 @@ export default function WorkoutEditorPage() {
   };
 
   const handleFinish = async () => {
+    const invalid = blocksRef.current.find((block) =>
+      block.rows.some((row) => setRowError(row, trackingOf(block.exercise)))
+    );
+    if (invalid) {
+      setServerError(`Fix the highlighted set of ${invalid.exercise.name} before finishing.`);
+      return;
+    }
     if (!(await Promise.all(pendingWrites.current.values())).every(Boolean)) return;
     const metaOk = await handleMetaBlur();
     if (!metaOk) return;
@@ -347,6 +429,7 @@ export default function WorkoutEditorPage() {
     setServerError(null);
     try {
       const updated = await completeWorkout(id);
+      rest.stop();
       setData(updated);
       navigate(`/workouts/${id}`, { replace: true });
     } catch (err) {
@@ -450,6 +533,10 @@ export default function WorkoutEditorPage() {
             onRowChange={handleRowChange}
             onRowCommit={handleRowCommit}
             onRowRemove={handleRowRemove}
+            onRowLeave={handleRowLeave}
+            onRowConfirm={handleRowConfirm}
+            lastTime={(exerciseId) => (workout ? lastSession(history, workout, exerciseId) : null)}
+            rest={rest}
             onAddRow={handleAddRow}
             onAskAssistant={voice.online ? openAssistant : undefined}
             onFinish={handleFinish}
@@ -458,6 +545,7 @@ export default function WorkoutEditorPage() {
             busy={busy}
             serverError={serverError}
           />
+          {isActive && <RestTimerBar rest={rest} />}
           <SaveAsTemplateDialog
             open={saveOpen}
             workoutId={id}

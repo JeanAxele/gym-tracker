@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import AppInput from '@/components/ui/AppInput.jsx';
-import { kmInputToMeters, metersToKmInput, partsToSeconds, secondsToParts } from '@/utils/format.js';
+import { useDurationDraft, useKmDraft } from '@/hooks/useMetricDraft.js';
 import { trackingOf } from '@/lib/tracking.js';
 
 export default function TemplateExerciseCard({
@@ -14,14 +14,14 @@ export default function TemplateExerciseCard({
 }) {
   const tracking = trackingOf(field);
   const prefix = `exercises.${index}`;
-  const durationMin = secondsToParts(watch(`${prefix}.target_duration_seconds_min`));
-  const durationMax = secondsToParts(watch(`${prefix}.target_duration_seconds_max`));
-
-  const setDurationPair = (which, minutes, seconds) => {
-    setValue(`${prefix}.target_duration_seconds_${which}`, partsToSeconds(minutes, seconds) ?? '', {
-      shouldValidate: true,
-    });
-  };
+  const target = (name) => [
+    watch(`${prefix}.${name}`),
+    (value) => setValue(`${prefix}.${name}`, value, { shouldValidate: true }),
+  ];
+  const durationMin = useDurationDraft(...target('target_duration_seconds_min'));
+  const durationMax = useDurationDraft(...target('target_duration_seconds_max'));
+  const kmMin = useKmDraft(...target('target_distance_meters_min'));
+  const kmMax = useKmDraft(...target('target_distance_meters_max'));
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -85,9 +85,8 @@ export default function TemplateExerciseCard({
                 min="0"
                 placeholder="min"
                 value={durationMin.minutes}
-                onChange={(e) =>
-                  setDurationPair('min', e.target.value, durationMin.seconds)
-                }
+                onChange={(e) => durationMin.change('minutes', e.target.value)}
+                onBlur={durationMin.settle}
               />
               <AppInput
                 type="number"
@@ -95,9 +94,8 @@ export default function TemplateExerciseCard({
                 min="0"
                 placeholder="sec"
                 value={durationMin.seconds}
-                onChange={(e) =>
-                  setDurationPair('min', durationMin.minutes, e.target.value)
-                }
+                onChange={(e) => durationMin.change('seconds', e.target.value)}
+                onBlur={durationMin.settle}
               />
             </div>
           </div>
@@ -110,9 +108,8 @@ export default function TemplateExerciseCard({
                 min="0"
                 placeholder="min"
                 value={durationMax.minutes}
-                onChange={(e) =>
-                  setDurationPair('max', e.target.value, durationMax.seconds)
-                }
+                onChange={(e) => durationMax.change('minutes', e.target.value)}
+                onBlur={durationMax.settle}
               />
               <AppInput
                 type="number"
@@ -120,9 +117,8 @@ export default function TemplateExerciseCard({
                 min="0"
                 placeholder="sec"
                 value={durationMax.seconds}
-                onChange={(e) =>
-                  setDurationPair('max', durationMax.minutes, e.target.value)
-                }
+                onChange={(e) => durationMax.change('seconds', e.target.value)}
+                onBlur={durationMax.settle}
               />
             </div>
             {errors?.target_duration_seconds_min?.message && (
@@ -143,14 +139,9 @@ export default function TemplateExerciseCard({
             min="0"
             step="0.01"
             error={errors?.target_distance_meters_min?.message}
-            value={metersToKmInput(watch(`${prefix}.target_distance_meters_min`))}
-            onChange={(e) =>
-              setValue(
-                `${prefix}.target_distance_meters_min`,
-                kmInputToMeters(e.target.value) ?? '',
-                { shouldValidate: true }
-              )
-            }
+            value={kmMin.value}
+            onChange={(e) => kmMin.change(e.target.value)}
+            onBlur={kmMin.settle}
           />
           <AppInput
             label="Distance max (km)"
@@ -159,14 +150,9 @@ export default function TemplateExerciseCard({
             min="0"
             step="0.01"
             error={errors?.target_distance_meters_max?.message}
-            value={metersToKmInput(watch(`${prefix}.target_distance_meters_max`))}
-            onChange={(e) =>
-              setValue(
-                `${prefix}.target_distance_meters_max`,
-                kmInputToMeters(e.target.value) ?? '',
-                { shouldValidate: true }
-              )
-            }
+            value={kmMax.value}
+            onChange={(e) => kmMax.change(e.target.value)}
+            onBlur={kmMax.settle}
           />
         </div>
       ) : null}

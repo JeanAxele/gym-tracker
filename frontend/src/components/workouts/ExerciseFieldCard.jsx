@@ -3,6 +3,8 @@
 import { Mic, Plus, X } from 'lucide-react';
 import AppButton from '@/components/ui/AppButton.jsx';
 import SetRow from './SetRow.jsx';
+import { formatDate } from '@/utils/format.js';
+import { formatShortSet } from '@/lib/history.js';
 import {
   exerciseDisplayName,
   formatPlannedHint,
@@ -14,9 +16,12 @@ export default function ExerciseFieldCard({
   exercise,
   rows,
   plannedHint,
+  lastTime,
   onRowChange,
   onRowCommit,
   onRowRemove,
+  onRowLeave,
+  onRowConfirm,
   onAddRow,
   onRemoveExercise,
   onAskAssistant,
@@ -44,6 +49,11 @@ export default function ExerciseFieldCard({
           )}
           {hint && (
             <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+          )}
+          {lastTime && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Last time ({formatDate(lastTime.date)}): {lastTime.sets.map(formatShortSet).join(', ')}
+            </p>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -81,6 +91,8 @@ export default function ExerciseFieldCard({
             onChange={(patch) => onRowChange(setIndex, patch)}
             onCommit={() => onRowCommit(setIndex)}
             onRemove={() => onRowRemove(setIndex)}
+            onLeave={() => onRowLeave?.(setIndex)}
+            onConfirm={() => onRowConfirm?.(setIndex)}
             canRemove={rows.length > 1 || Boolean(row.set_id)}
           />
         ))}

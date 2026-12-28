@@ -1,5 +1,5 @@
 import { test, expect, snap } from '../fixtures';
-import { addExercise, exerciseCard, fillSet, startWorkout, waitForSyncIdle } from '../helpers/app';
+import { addExercise, exerciseCard, fillSet, startWorkout, syncStatus, waitForSyncIdle } from '../helpers/app';
 import { testName } from '../helpers/env';
 
 test.describe('workout lifecycle', () => {
@@ -19,6 +19,7 @@ test.describe('workout lifecycle', () => {
 
     await page.getByLabel('Workout name', { exact: true }).fill(renamed);
     await page.getByLabel('Workout name', { exact: true }).blur();
+    await expect.poll(async () => Boolean(await api.findWorkout(renamed))).toBe(true);
     await page.reload();
     await expect(page.getByLabel('Workout name', { exact: true })).toHaveValue(renamed);
     await snap(page, testInfo, 'renamed-and-trimmed');
@@ -69,5 +70,66 @@ test.describe('workout lifecycle', () => {
     await expect(page.getByRole('heading', { name: 'Delete workout?' })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).tap();
     await expect(page.getByRole('heading', { name })).toBeVisible();
+  });
+});
+
+test('the last weight is suggested as soon as an exercise is added', async ({ app: page }) => {
+  await waitForSyncIdle(page);
+  await startWorkout(page, testName('Last time'));
+  await addExercise(page, 'Face Pull');
+  await fillSet(page, 1, { reps: 12, weight: 27.5 });
+  await page.getByRole('button', { name: 'Finish Workout' }).tap();
+  await expect(page.getByText('Completed')).toBeVisible();
+  await waitForSyncIdle(page);
+
+  await startWorkout(page, testName('This time'));
+  await waitForSyncIdle(page);
+  await addExercise(page, 'Face Pull');
+  await expect(page.getByLabel('Set 1 weight (kg)')).toHaveValue('27.5');
+  await expect(page.getByLabel('Set 1 reps')).toHaveValue('');
+});
+
+test.describe('workout name and date', () => {
+  const nameField = (page: import('@playwright/test').Page) => page.getByLabel('Workout name', { exact: true });
+
+  test('renaming back to the previous name is saved', async ({ app: page, api }) => {
+    await waitForSyncIdle(page);
+    const first = testName('First name');
+    await startWorkout(page, first);
+    for (const name of [`${first} B`, first]) {
+      await nameField(page).fill(name);
+      await nameField(page).blur();
+      await expect.poll(async () => Boolean(await api.findWorkout(name))).toBe(true);
+    }
+  });
+
+  test('a name is saved while typing, without leaving the field', async ({ app: page, api }) => {
+    await waitForSyncIdle(page);
+    const name = testName('Autosave');
+    await startWorkout(page, name);
+    await nameField(page).fill(`${name} typed`);
+    await expect.poll(async () => Boolean(await api.findWorkout(`${name} typed`))).toBe(true);
+  });
+
+  test('an empty date or a very long name cannot block the sync', async ({ app: page, api }) => {
+    await waitForSyncIdle(page);
+    const name = testName('Limits');
+    await startWorkout(page, name);
+    await waitForSyncIdle(page);
+
+    await page.getByLabel('Date').fill('');
+    await page.getByLabel('Date').blur();
+    await expect(page.getByRole('alert')).toContainText('Date is required');
+    await expect(syncStatus(page)).toHaveCount(0);
+    await page.getByLabel('Date').fill('2026-12-01');
+    await page.getByLabel('Date').blur();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect.poll(async () => (await api.findWorkout(name))?.date).toBe('2026-12-01');
+
+    await nameField(page).fill(name);
+    await nameField(page).press('End');
+    await nameField(page).pressSequentially('x'.repeat(130));
+    await nameField(page).blur();
+    await expect.poll(async () => (await api.listWorkouts()).some((w) => w.name.length === 120)).toBe(true);
   });
 });
