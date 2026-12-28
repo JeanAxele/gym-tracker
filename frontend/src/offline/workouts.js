@@ -125,6 +125,12 @@ export async function listLocalWorkouts() {
   return result.sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
 }
 
+// Full details of every workout on this device (see provisionWorkouts).
+export async function localHistory() {
+  const state = await accountTransaction(account().key);
+  return Object.values(state.workouts).map((row) => row.workout).filter(Boolean);
+}
+
 export async function provisionWorkouts() {
   const scope = account();
   const summaries = await online(scope, 'get', '/workouts', undefined, { gymNetworkOnly: true });
@@ -153,6 +159,7 @@ export async function provisionWorkouts() {
     provisionTemplates(scope),
     ...Array.from({ length: Math.min(3, queue.length) }, worker),
   ]);
+  notify();
 }
 
 async function provisionTemplates(scope) {

@@ -15,6 +15,7 @@ import AppButton, { buttonVariants } from '@/components/ui/AppButton.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
 import { createdWorkoutId } from '@/lib/assistant.js';
 import { cn } from '@/lib/utils.js';
+import useLocalHistory from '@/hooks/useLocalHistory.js';
 import WorkoutList from '@/components/workouts/WorkoutList.jsx';
 
 export default function HomePage() {
@@ -25,6 +26,7 @@ export default function HomePage() {
 
   const { data: workouts, error, loading, reload } = useAsync(listWorkouts, []);
   const online = useOnlineStatus();
+  const history = useLocalHistory();
 
   const handleAssistantExecuted = (executeResult) => {
     const created = createdWorkoutId(executeResult);
@@ -97,7 +99,7 @@ export default function HomePage() {
           </Link>
         </StatusView>
       ) : (
-        <WorkoutList workouts={workouts} />
+        <WorkoutList workouts={workouts} history={history} />
       )}
 
       <VoiceAssistantSheet

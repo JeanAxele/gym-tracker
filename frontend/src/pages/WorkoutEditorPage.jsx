@@ -9,7 +9,7 @@ import {
   getWorkout,
   patchWorkout,
 } from '@/api/workouts.js';
-import { remoteWorkoutContext, subscribeToSync } from '@/offline/workouts.js';
+import { localHistory, remoteWorkoutContext, subscribeToSync } from '@/offline/workouts.js';
 import { localId } from '@/offline/workoutStore.js';
 import { getLastWeights } from '@/api/exercises.js';
 import { saveSet, deleteSet } from '@/api/sets.js';
@@ -32,6 +32,8 @@ import WorkoutForm from '@/components/workouts/WorkoutForm.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
 import VoiceWorkoutPanel from '@/components/assistant/VoiceWorkoutPanel.jsx';
+import useLocalHistory from '@/hooks/useLocalHistory.js';
+import { lastSession, lastWeight } from '@/lib/history.js';
 import RestTimerBar from '@/components/workouts/RestTimerBar.jsx';
 import useRestTimer from '@/hooks/useRestTimer.js';
 import useVoiceWorkout from '@/hooks/useVoiceWorkout.js';
@@ -103,6 +105,19 @@ export default function WorkoutEditorPage() {
     setBlocks(next);
   };
 
+  // The server answer when there is one, otherwise what this phone remembers.
+  const fetchLastWeights = async (ids) => {
+    try {
+      return await getLastWeights(ids, workout.id);
+    } catch {
+      const known = await localHistory().catch(() => []);
+      return ids.map((exerciseId) => ({
+        exercise_id: exerciseId,
+        weight_kg: lastWeight(known, workout, exerciseId),
+      }));
+    }
+  };
+
   useEffect(() => {
     if (!workout) return undefined;
     setName(workout.name);
@@ -114,7 +129,7 @@ export default function WorkoutEditorPage() {
       setBlocks(next);
     }
     const ids = (workout.exercises || []).map((we) => we.exercise.id);
-    getLastWeights(ids, workout.id).then((rows) => {
+    fetchLastWeights(ids).then((rows) => {
       if (cancelled) return;
       suggestWeights(lastWeightMap(rows));
     }).catch(() => {});
@@ -125,6 +140,7 @@ export default function WorkoutEditorPage() {
 
   const isActive = workout?.ended_at == null;
   const rest = useRestTimer(id);
+  const history = useLocalHistory();
   const restedRows = useRef(new Set());
 
   // A set just typed is done when the focus leaves its row. Once per set: fixing a
@@ -250,7 +266,7 @@ export default function WorkoutEditorPage() {
       const next = [...blocksRef.current, ...buildBlocks({ exercises: [created] }, weights)];
       blocksRef.current = next;
       setBlocks(next);
-      void getLastWeights([exercise.id], id)
+      void fetchLastWeights([exercise.id])
         .then((rows) => suggestWeights(lastWeightMap(rows)))
         .catch(() => {});
     } catch (err) {
@@ -507,6 +523,7 @@ export default function WorkoutEditorPage() {
             onRowCommit={handleRowCommit}
             onRowRemove={handleRowRemove}
             onRowLeave={handleRowLeave}
+            lastTime={(exerciseId) => (workout ? lastSession(history, workout, exerciseId) : null)}
             rest={rest}
             onAddRow={handleAddRow}
             onAskAssistant={voice.online ? openAssistant : undefined}

@@ -38,6 +38,7 @@ export default function WorkoutForm({
   onRowRemove,
   onRowLeave,
   rest,
+  lastTime,
   onAddRow,
   onAskAssistant,
   onFinish,
@@ -149,6 +150,7 @@ export default function WorkoutForm({
                 exercise={block.exercise}
                 rows={block.rows}
                 plannedHint={formatPlannedHint(block)}
+                lastTime={lastTime?.(block.exercise.id)}
                 busy={busy}
                 onAskAssistant={
                   onAskAssistant
