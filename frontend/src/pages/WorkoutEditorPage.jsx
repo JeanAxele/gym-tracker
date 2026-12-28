@@ -310,6 +310,8 @@ export default function WorkoutEditorPage() {
     const tracking = trackingOf(block.exercise);
     if (setRowError(row, tracking)) return Promise.resolve(false); // shown in the row
     if (!shouldPersistSet(row, tracking)) return Promise.resolve(true);
+    // A planned set is prefilled: leaving its field without a change is not doing it.
+    if (!row.set_id && !touchedRows.current.has(row.clientKey)) return Promise.resolve(true);
 
     const key = row.clientKey;
     const recorded = Boolean(row.set_id ?? draftIds.current.get(key));
@@ -343,6 +345,15 @@ export default function WorkoutEditorPage() {
       if (success && pendingWrites.current.get(key) === write) pendingWrites.current.delete(key);
     });
     return write;
+  };
+
+  const handleRowConfirm = (workoutExerciseId, setIndex) => {
+    const block = blocksRef.current.find((item) => item.workout_exercise_id === workoutExerciseId);
+    const row = block?.rows[setIndex];
+    if (!row) return;
+    touchedRows.current.add(row.clientKey);
+    void handleRowCommit(workoutExerciseId, setIndex);
+    handleRowLeave(workoutExerciseId, setIndex); // starts the rest
   };
 
   const handleRowRemove = async (workoutExerciseId, setIndex) => {
@@ -523,6 +534,7 @@ export default function WorkoutEditorPage() {
             onRowCommit={handleRowCommit}
             onRowRemove={handleRowRemove}
             onRowLeave={handleRowLeave}
+            onRowConfirm={handleRowConfirm}
             lastTime={(exerciseId) => (workout ? lastSession(history, workout, exerciseId) : null)}
             rest={rest}
             onAddRow={handleAddRow}

@@ -37,6 +37,7 @@ export default function WorkoutForm({
   onRowCommit,
   onRowRemove,
   onRowLeave,
+  onRowConfirm,
   rest,
   lastTime,
   onAddRow,
@@ -139,7 +140,7 @@ export default function WorkoutForm({
               <Dumbbell className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Add exercises. Planned rows stay local until you record a set.
+              Add your first exercise. A set is saved when it shows the check mark.
             </p>
           </div>
         ) : (
@@ -168,6 +169,9 @@ export default function WorkoutForm({
                 }
                 onRowLeave={(setIndex) =>
                   onRowLeave?.(block.workout_exercise_id, setIndex)
+                }
+                onRowConfirm={(setIndex) =>
+                  onRowConfirm?.(block.workout_exercise_id, setIndex)
                 }
                 onAddRow={() => onAddRow(block.workout_exercise_id)}
                 onRemoveExercise={() => onRemoveExercise(block.workout_exercise_id)}

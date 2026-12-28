@@ -44,6 +44,7 @@ and the HTML report goes to `playwright-report/`.
 | `exercise-picker.spec.ts` | Search, empty state, "Added" marker, touch target sizes                                   |
 | `typed-input.spec.ts`     | Values typed key by key (km, min/sec), emptied weight, impossible values                  |
 | `history.spec.ts`         | Last session, volume and records, online and offline                                       |
+| `planned-sets.spec.ts`    | One-tap planned sets, and touching a field never logs one                                  |
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
 

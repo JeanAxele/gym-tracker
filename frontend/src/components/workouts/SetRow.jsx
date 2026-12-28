@@ -1,10 +1,10 @@
 // SetRow - tracking-aware inline editor for one Set or client draft.
 // Drafts have no set_id and are not persisted until the primary metric is set.
 
-import { Trash2 } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { useDurationDraft, useKmDraft } from '@/hooks/useMetricDraft.js';
-import { setRowError, showsField } from '@/lib/tracking.js';
+import { hasPrimaryValue, setRowError, showsField } from '@/lib/tracking.js';
 
 const fieldClass =
           'h-11 w-full min-w-[3.25rem] rounded-lg border bg-background px-2 text-center text-base text-foreground ' +
@@ -46,6 +46,7 @@ export default function SetRow({
   onCommit,
   onRemove,
   onLeave,
+  onConfirm,
   canRemove = true,
   busy = false,
 }) {
@@ -54,6 +55,7 @@ export default function SetRow({
   );
   const km = useKmDraft(row.distance_meters, (distance_meters) => onChange({ distance_meters }));
   const error = setRowError(row, tracking);
+  const recorded = Boolean(row.set_id);
 
   return (
     <div
@@ -63,9 +65,22 @@ export default function SetRow({
       }}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="w-5 shrink-0 text-center text-sm font-semibold text-muted-foreground">
-          {index + 1}
-        </span>
+        <button
+          type="button"
+          aria-label={`Set ${index + 1} done`}
+          aria-pressed={recorded}
+          disabled={!recorded && (Boolean(error) || !hasPrimaryValue(row, tracking.primary))}
+          onClick={() => !recorded && onConfirm?.()}
+          className={cn(
+            'inline-flex h-11 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            recorded
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-input text-foreground disabled:border-transparent disabled:text-muted-foreground'
+          )}
+        >
+          {recorded ? <Check className="h-4 w-4" aria-hidden="true" /> : index + 1}
+        </button>
 
         {showsField(tracking, 'reps') && (
           <NumberField
