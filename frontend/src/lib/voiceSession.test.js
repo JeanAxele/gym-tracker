@@ -19,7 +19,7 @@ function ready(...payloads) {
   };
 }
 
-function setup({ interpret = [], execute } = {}) {
+function setup({ interpret = [], execute, actions } = {}) {
   let setSeq = 100;
   const executed = [];
   const timers = [];
@@ -66,6 +66,7 @@ function setup({ interpret = [], execute } = {}) {
     workoutId: '7',
     locale: 'it-IT',
     api,
+    actions,
     speak: async (text) => {
       spoken.push(text);
     },
@@ -251,5 +252,78 @@ describe('voice session', () => {
     await ctx.session.handleTranscript('inizia scheda push day 1');
     expect(ctx.executed).toHaveLength(0);
     expect(ctx.spoken.at(-1)).toBe('Questo comando va fatto dallo schermo.');
+  });
+});
+
+describe('voice session with actions', () => {
+  const fakeActions = (extra = {}) => ({
+    run: vi.fn(async () => null),
+    recordPlanned: vi.fn(async () => null),
+    uncheckedText: () => '',
+    createExercise: vi.fn(async (name) => `Creato ${name}.`),
+    ...extra,
+  });
+
+  it('runs an action without asking the server, and "annulla" reverts it', async () => {
+    const undo = vi.fn(async () => {});
+    const actions = fakeActions({ run: vi.fn(async () => ({ say: 'Corretta.', undo })) });
+    const { session, api, spoken } = setup({ actions });
+    await session.handleTranscript('erano 8');
+    expect(actions.run).toHaveBeenCalledWith(expect.objectContaining({ type: 'fix_set' }), { plan: null });
+    expect(api.interpret).not.toHaveBeenCalled();
+    await session.handleTranscript('annulla');
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(spoken).toEqual(['Corretta.', 'Annullato.']);
+  });
+
+  it('waits for a yes before something important', async () => {
+    const confirm = vi.fn(async () => ({ say: 'Tolto.' }));
+    const actions = fakeActions({ run: vi.fn(async () => ({ say: 'Lo tolgo?', confirm })) });
+    const { session, spoken } = setup({ actions });
+    await session.handleTranscript('togli la panca');
+    await session.handleTranscript('no');
+    expect(confirm).not.toHaveBeenCalled();
+    await session.handleTranscript('sì');
+    expect(confirm).not.toHaveBeenCalled(); // the question is gone
+    await session.handleTranscript('togli la panca');
+    await session.handleTranscript('sì');
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(spoken.at(-1)).toBe('Tolto.');
+  });
+
+  it('"fine serie" follows the scheda when there is no spoken plan', async () => {
+    const actions = fakeActions({ recordPlanned: vi.fn(async () => ({ say: 'Serie 1 di 3 registrata.' })) });
+    const { session, api, spoken } = setup({ actions });
+    await session.handleTranscript('fine serie');
+    expect(spoken).toEqual(['Serie 1 di 3 registrata.']);
+    expect(api.execute).not.toHaveBeenCalled();
+  });
+
+  it('offers to create an unknown exercise, then repeats the command', async () => {
+    const missing = { status: 'unknown', reason: 'exercise_not_found', message: 'Non trovo', candidates: [{ name: 'panca strana' }] };
+    const actions = fakeActions();
+    const { session, api, spoken, executed } = setup({ actions, interpret: [missing, ready(benchSet()), missing] });
+    await session.handleTranscript('panca strana 10 a 60');
+    expect(spoken.at(-1)).toContain('Lo creo?');
+    await session.handleTranscript('sì');
+    expect(actions.createExercise).toHaveBeenCalledWith('panca strana', 'reps');
+    expect(api.interpret).toHaveBeenCalledTimes(2);
+    expect(executed).toHaveLength(1);
+    await session.handleTranscript('panca strana 3 serie da un minuto');
+    await session.handleTranscript('no');
+    expect(actions.createExercise).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays silent when the words make no sense now', async () => {
+    const { session, spoken } = setup({ actions: fakeActions() });
+    await session.handleTranscript('riprendi');
+    expect(spoken).toEqual([]);
+    expect(session.snapshot().lastIgnored).toBe('riprendi');
+  });
+
+  it('warns about sets left before closing', async () => {
+    const { session, spoken } = setup({ actions: fakeActions({ uncheckedText: () => 'Restano 2 serie in programma.' }) });
+    await session.handleTranscript('fine allenamento');
+    expect(spoken[0]).toMatch(/^Restano 2 serie in programma\. Chiudo l'allenamento/);
   });
 });

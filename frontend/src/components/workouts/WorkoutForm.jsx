@@ -48,13 +48,16 @@ export default function WorkoutForm({
   onSaveAsTemplate,
   onMoveExercise,
   onRound,
+  rounds, // { id, config?, key } of the exercise with the round timer open
+  onRoundsChange,
+  roundsProps,
   isActive,
   busy = false,
   serverError,
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reordering, setReordering] = useState(false);
-  const [roundsFor, setRoundsFor] = useState(null);
+  const roundsFor = rounds && exercises.find((block) => block.workout_exercise_id === rounds.id);
   const canReorder = exercises.length > 1;
   const [showNameSuggestions, setShowNameSuggestions] = useState(false);
 
@@ -180,7 +183,7 @@ export default function WorkoutForm({
                 }
                 isFirst={index === 0}
                 isLast={index === exercises.length - 1}
-                onOpenRounds={isActive ? () => setRoundsFor(block) : undefined}
+                onOpenRounds={isActive ? () => onRoundsChange({ id: block.workout_exercise_id, key: 'manual' }) : undefined}
                 onAskAssistant={
                   onAskAssistant
                     ? () => onAskAssistant(block.workout_exercise_id)
@@ -240,9 +243,12 @@ export default function WorkoutForm({
 
       {roundsFor && (
         <RoundTimer
+          key={rounds.key}
+          autoStart={rounds.config}
+          {...roundsProps}
           exercise={roundsFor.exercise}
           onRound={(seconds) => onRound(roundsFor.workout_exercise_id, seconds)}
-          onClose={() => setRoundsFor(null)}
+          onClose={() => onRoundsChange(null)}
         />
       )}
 

@@ -13,7 +13,7 @@ function errorText(code) {
   return null;
 }
 
-export default function VoiceWorkoutPanel({ voice }) {
+export default function VoiceWorkoutPanel({ voice, phrases }) {
   const { active, online, supported, state } = voice;
 
   if (!active) {
@@ -31,7 +31,7 @@ export default function VoiceWorkoutPanel({ voice }) {
           variant="outline"
           block
           disabled={!online || !supported || !voice.ready}
-          onClick={voice.start}
+          onClick={() => voice.start()}
         >
           <Headphones className="h-4 w-4" aria-hidden="true" />
           {t('Voice mode')}
@@ -74,7 +74,7 @@ export default function VoiceWorkoutPanel({ voice }) {
         <span className="flex-1 text-sm font-semibold">{status}</span>
         <AppButton type="button" variant="destructive" onClick={voice.stop}>
           <Square className="h-3.5 w-3.5" aria-hidden="true" />
-          Stop
+          {t('Stop|voice')}
         </AppButton>
       </div>
 
@@ -109,6 +109,14 @@ export default function VoiceWorkoutPanel({ voice }) {
         <p className="text-xs text-muted-foreground">
           {t('Ignored (not a command): “{text}”', { text: state.lastIgnored })}
         </p>
+      ) : null}
+      {phrases ? (
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer py-1 font-medium">{t('What can I say?')}</summary>
+          <ul className="flex flex-col gap-1 pt-1">
+            {phrases.map((phrase) => <li key={phrase}>“{phrase}”</li>)}
+          </ul>
+        </details>
       ) : null}
       {!voice.wakeLockHeld ? (
         <p className="text-xs text-muted-foreground">

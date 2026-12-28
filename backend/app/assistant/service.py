@@ -18,6 +18,7 @@ from app.assistant.models import (
     ExecuteOut,
     ExecuteResultItem,
     InterpretOut,
+    MissingExercise,
     ProviderIntent,
     ProviderInterpretation,
     confirmation_required_for,
@@ -279,6 +280,12 @@ def _from_provider(
             status="unknown",
             transcript=transcript,
             message=parsed.message or "I could not understand that command",
+            # Lets voice mode offer to create it.
+            **(
+                {"reason": "exercise_not_found", "candidates": [{"name": parsed.exercise}]}
+                if isinstance(parsed, MissingExercise)
+                else {}
+            ),
         )
 
     if len(parsed.intents) > settings.assistant_max_commands:

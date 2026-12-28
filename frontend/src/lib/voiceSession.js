@@ -2,10 +2,11 @@
 //
 // Transcript routing, in order:
 //   1. pending "finish workout" countdown  → annulla / no cancels, sì confirms now
-//   2. pending clarification               → "uno" / "due" / "tre" picks a candidate
+//   2. pending question                    → "uno" / "due" / "tre", or "sì" / "no"
 //   3. local fixed commands (no LLM)       → fine serie, annulla, fine allenamento, stop voce
-//   4. keyword gate                        → chatter without numbers/gym words is dropped
-//   5. existing assistant (/interpret)     → commands
+//   4. actions on the open workout         → correct, remove, timers, questions (voiceActions.js)
+//   5. keyword gate                        → chatter without numbers/gym words is dropped
+//   6. existing assistant (/interpret)     → commands
 //
 // Plans: when the assistant returns 2+ record_set for the same exercise
 // ("panca piana 3 serie da 10 a 60 kg") the sets are NOT written at once: any
@@ -24,6 +25,7 @@ import {
   commandPayloads,
   interpretPayload,
 } from './assistant.js';
+import { matchAction, matchTracking } from './voiceActions.js';
 import {
   looksLikeWorkoutCommand,
   matchChoice,
@@ -34,8 +36,25 @@ import {
 export const FINISH_DELAY_MS = 5000;
 const MAX_CHOICES = 3;
 
-function lang(locale) {
-  return String(locale || '').toLowerCase().startsWith('en') ? 'en' : 'it';
+export const voiceLang = (locale) =>
+  (String(locale || '').toLowerCase().startsWith('en') ? 'en' : 'it');
+const lang = voiceLang;
+
+// "3 minuti", "1 minuto e 30", "45 secondi"
+function spokenTime(total, l) {
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  const it = l === 'it';
+  const unit = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  if (!minutes) return unit(seconds, it ? 'secondo' : 'second', it ? 'secondi' : 'seconds');
+  const head = unit(minutes, it ? 'minuto' : 'minute', it ? 'minuti' : 'minutes');
+  return seconds ? `${head} ${it ? 'e' : 'and'} ${seconds}` : head;
+}
+
+function spokenDistance(meters, l) {
+  if (meters < 1000) return `${meters} ${l === 'it' ? 'metri' : 'meters'}`;
+  const km = formatNumber(meters / 1000, l);
+  return `${km} ${l === 'it' ? (meters === 1000 ? 'chilometro' : 'chilometri') : 'kilometers'}`;
 }
 
 function formatNumber(value, l) {
@@ -53,10 +72,10 @@ export function describeSet(payload, locale = 'it-IT') {
     parts.push(`${formatNumber(payload.weight_kg, l)} ${l === 'it' ? 'chili' : 'kilos'}`);
   }
   if (payload?.duration_seconds != null) {
-    parts.push(`${payload.duration_seconds} ${l === 'it' ? 'secondi' : 'seconds'}`);
+    parts.push(spokenTime(Number(payload.duration_seconds), l));
   }
   if (payload?.distance_meters != null) {
-    parts.push(`${payload.distance_meters} ${l === 'it' ? 'metri' : 'meters'}`);
+    parts.push(spokenDistance(Number(payload.distance_meters), l));
   }
   return parts.join(l === 'it' ? ' a ' : ' at ');
 }
@@ -87,6 +106,7 @@ const TEXT = {
       `Quale? ${options.map((label, i) => `${i + 1}: ${exerciseNameLabel(label, 'it')}`).join('. ')}.`,
     error: (msg) => (msg ? `Errore: ${String(serverMessage(msg, 'it')).replace(/\.$/, '')}.` : 'Qualcosa è andato storto.'),
     another: 'altra serie',
+    askCreate: (name) => `Non trovo ${name}. Lo creo? Di' ripetizioni, tempo, distanza, oppure no.`,
   },
   en: {
     started: 'Voice mode on.',
@@ -113,12 +133,13 @@ const TEXT = {
       `Which one? ${options.map((label, i) => `${i + 1}: ${label}`).join('. ')}.`,
     error: (msg) => (msg ? `Error: ${msg}.` : 'Something went wrong.'),
     another: 'another set',
+    askCreate: (name) => `I can't find ${name}. Create it? Say reps, time, distance, or no.`,
   },
 };
 
 // What to say, shown on screen in the language the microphone listens to.
 export const voicePhrases = (locale) =>
-  lang(locale) === 'en' ? { setDone: 'set done', undo: 'undo' } : { setDone: 'fine serie', undo: 'annulla' };
+  lang(locale) === 'en' ? { setDone: 'set done', undo: 'undo', rounds: 'pause, next round, stop rounds' } : { setDone: 'fine serie', undo: 'annulla', rounds: 'pausa, prossimo round, ferma i round' };
 
 export function voiceText(locale) {
   return TEXT[lang(locale)];
@@ -147,6 +168,7 @@ export function createVoiceSession({
   onConnectionLost,
   onStopRequested,
   getExerciseNames = () => [],
+  actions = null, // see voiceEditor.js
   timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (t) => clearTimeout(t) },
   finishDelayMs = FINISH_DELAY_MS,
 }) {
@@ -156,10 +178,11 @@ export function createVoiceSession({
   const state = {
     busy: false,
     plan: null, // { name, sets: [payload], next }
-    lastAction: null, // { setIds, weIds, planBefore }
+    lastAction: null, // { setIds, weIds, planBefore, undo? }
     finishPending: false,
     finishTimer: null,
     clarification: null, // { reason, candidates, labels, commands, text }
+    question: null, // { run } waits for yes / no, { create, text } for how to measure it
     lastWeId: null,
     lastHeard: '',
     lastSpoken: '',
@@ -324,6 +347,12 @@ export function createVoiceSession({
       return;
     }
     if (data?.status === 'unknown') {
+      const missing = data.reason === 'exercise_not_found' && data.candidates?.[0]?.name;
+      if (missing && actions) {
+        state.question = { create: missing, text };
+        await say(t.askCreate(missing));
+        return;
+      }
       // The rule interpreter explains *why* (e.g. "Non trovo squat tra i tuoi
       // esercizi"); the generic server default stays the short local phrase.
       const specific = data.message && !/could not understand/i.test(data.message);
@@ -347,11 +376,54 @@ export function createVoiceSession({
     await runCommands(applyClarification(pending.commands, pending.reason, candidate));
   };
 
+  // ---- actions on the open workout ----------------------------------------
+
+  const applyReply = async (reply) => {
+    if (reply.undo) {
+      state.lastAction = { setIds: [], weIds: [], planBefore: state.plan, undo: reply.undo };
+    }
+    if (reply.removed && state.plan?.name === reply.removed) state.plan = null;
+    if (reply.confirm) state.question = { run: reply.confirm };
+    emit();
+    await say(reply.say);
+  };
+
+  const runAction = async (action, text) => {
+    const { plan } = snapshot();
+    const reply = await actions.run(action, { plan });
+    if (reply) return applyReply(reply);
+    state.lastIgnored = text; // right words, wrong moment
+    emit();
+    return undefined;
+  };
+
+  // Answer to a pending question. False: the user said something else.
+  const answer = async (local, text) => {
+    const question = state.question;
+    state.question = null;
+    if (local?.type === 'no' || local?.type === 'undo') {
+      await say(t.clarificationDropped);
+      return true;
+    }
+    if (question.run && local?.type === 'yes') {
+      await applyReply(await question.run());
+      return true;
+    }
+    const tracking = question.create
+      && (local?.type === 'yes' ? matchTracking(question.text) ?? 'reps' : local || /\d/.test(text) ? null : matchTracking(text));
+    if (!tracking) return false;
+    await say(await actions.createExercise(question.create, tracking));
+    await interpretAndRun(question.text);
+    return true;
+  };
+
   // ---- local commands -----------------------------------------------------
 
   const finishSet = async () => {
     const plan = state.plan;
     if (!plan) {
+      const planned = await actions?.recordPlanned();
+      if (planned) return void (await applyReply(planned));
       if (state.lastWeId) {
         // No plan: "fine serie" = one more set like the last one.
         await interpretAndRun(t.another, state.lastWeId);
@@ -396,6 +468,7 @@ export function createVoiceSession({
       return;
     }
     state.lastAction = null;
+    await action.undo?.();
     for (const id of action.setIds) await api.deleteSet(id);
     for (const id of action.weIds) await api.deleteWorkoutExercise(id);
     state.plan = action.planBefore;
@@ -436,7 +509,7 @@ export function createVoiceSession({
     if (state.finishPending) return;
     state.finishPending = true;
     emit();
-    await say(t.finishCountdown);
+    await say([actions?.uncheckedText(), t.finishCountdown].filter(Boolean).join(' '));
     // Countdown starts after the warning is spoken (the mic is paused while
     // the app talks, so "annulla" can only be heard afterwards).
     if (!state.finishPending || state.disposed) return;
@@ -468,6 +541,8 @@ export function createVoiceSession({
       if (local?.type === 'undo' || local?.type === 'no') return say(t.clarificationDropped);
     }
 
+    if (state.question && (await answer(local, text))) return undefined;
+
     if (local) {
       if (local.type === 'undo') return undo();
       if (local.type === 'finish_set') return finishSet();
@@ -475,6 +550,9 @@ export function createVoiceSession({
       if (local.type === 'stop_voice') return onStopRequested?.();
       return say(t.nothingPending); // yes / no with nothing pending
     }
+
+    const action = actions && matchAction(text);
+    if (action) return runAction(action, text);
 
     if (!looksLikeWorkoutCommand(text, getExerciseNames())) {
       state.lastIgnored = text;

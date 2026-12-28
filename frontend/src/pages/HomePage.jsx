@@ -9,11 +9,17 @@ import { Dumbbell, Mic, Plus, Loader2, AlertCircle, RotateCw } from 'lucide-reac
 import useAuth from '@/hooks/useAuth.js';
 import useOnlineStatus from '@/hooks/useOnlineStatus.js';
 import useAsync from '@/hooks/useAsync.js';
-import { listWorkouts } from '@/api/workouts.js';
+import { createWorkout, listWorkouts } from '@/api/workouts.js';
+import { listTemplates, startTemplate } from '@/api/templates.js';
 import PageContainer from '@/components/ui/PageContainer.jsx';
 import StatusView from '@/components/ui/StatusView.jsx';
 import AppButton, { buttonVariants } from '@/components/ui/AppButton.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
+import VoiceWorkoutPanel from '@/components/assistant/VoiceWorkoutPanel.jsx';
+import useVoiceWorkout from '@/hooks/useVoiceWorkout.js';
+import { preferredLocale } from '@/lib/speech.js';
+import { voiceHelp } from '@/lib/voiceHelp.js';
+import { getAssistantLocale } from '@/utils/storage.js';
 import { createdWorkoutId } from '@/lib/assistant.js';
 import { cn } from '@/lib/utils.js';
 import useLocalHistory from '@/hooks/useLocalHistory.js';
@@ -28,6 +34,20 @@ export default function HomePage() {
   const { data: workouts, error, loading, reload } = useAsync(listWorkouts, []);
   const online = useOnlineStatus();
   const history = useLocalHistory();
+
+  // Voice mode goes on in the workout page (see `location.state.voice` there).
+  const goTo = (id) => navigate(`/workouts/${id}/edit`, { state: { voice: true } });
+  const locale = preferredLocale(getAssistantLocale(), navigator.language);
+  const voice = useVoiceWorkout({
+    locale,
+    home: {
+      openWorkout: () => workouts?.find((workout) => !workout.ended_at) ?? null,
+      templates: listTemplates,
+      startWorkout: async (workoutName) => goTo((await createWorkout({ name: workoutName })).id),
+      startTemplate: async (id) => goTo((await startTemplate(id)).id),
+      open: goTo,
+    },
+  });
 
   const handleAssistantExecuted = (executeResult) => {
     const created = createdWorkoutId(executeResult);
@@ -68,6 +88,8 @@ export default function HomePage() {
           )}
         </div>
       </header>
+
+      {!loading && <VoiceWorkoutPanel voice={voice} phrases={voiceHelp(locale, true)} />}
 
       {loading ? (
         <StatusView

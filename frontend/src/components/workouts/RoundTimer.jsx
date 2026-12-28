@@ -2,7 +2,7 @@
 // from a distance. Every completed round is saved as a set.
 
 import { t } from '@/lib/i18n.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipForward, X } from 'lucide-react';
 import Modal from '@/components/ui/Modal.jsx';
 import AppButton from '@/components/ui/AppButton.jsx';
@@ -20,11 +20,28 @@ const FIELDS = [
   ['pause', t('Rest between rounds'), PAUSE_OPTIONS, (seconds) => (seconds ? formatClock(seconds) : t('None'))],
 ];
 
-export default function RoundTimer({ exercise, onRound, onClose }) {
+// Voice mode starts it with `autoStart` (a config) and drives it through `control`.
+export default function RoundTimer({ exercise, onRound, onClose, onOver, autoStart, control, voiceHint }) {
   const group = exercise?.muscle_group;
   const [config, setConfig] = useState(() => loadRoundConfig(group));
   const timer = useRoundTimer(onRound);
   const name = exerciseDisplayName(exercise);
+  const over = useRef(onOver);
+  over.current = onOver;
+
+  useEffect(() => {
+    if (autoStart) timer.start(autoStart);
+  }, []);
+  useEffect(() => {
+    if (timer.over) over.current?.();
+  }, [timer.over]);
+  useEffect(() => {
+    if (!control) return undefined;
+    control.current = timer.active ? timer : null;
+    return () => { control.current = null; };
+  });
+
+  if (!timer.active && autoStart) return null; // starts right after the first paint
 
   if (!timer.active) {
     return (
@@ -95,6 +112,7 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
               <p className="text-lg">{t('Next: round {n} of {total}', { n: timer.phase.round, total: timer.rounds })}</p>
             )}
             {timer.paused && <p className="text-lg font-semibold">{t('Paused')}</p>}
+            {voiceHint && <p className="text-sm opacity-80">{t('By voice: {phrases}', { phrases: voiceHint })}</p>}
           </>
         )}
       </div>
