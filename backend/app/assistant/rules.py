@@ -27,7 +27,7 @@ import unicodedata
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
-from app.assistant.models import ProviderIntent, ProviderInterpretation
+from app.assistant.models import MissingExercise, ProviderIntent, ProviderInterpretation
 
 MAX_SETS_PER_PHRASE = 7  # + one add_exercise stays within ASSISTANT_MAX_COMMANDS (8)
 
@@ -492,7 +492,8 @@ def _not_found(phrase: str, context: dict[str, Any]) -> ProviderInterpretation:
         message = f"I can't find {spoken} in your exercises. Add it in the app first."
     else:
         message = f"Non trovo {spoken} tra i tuoi esercizi. Aggiungilo prima nell'app."
-    return ProviderInterpretation(status="unknown", message=message)
+    name = re.sub(r"^(?:il|lo|la|l|i|gli|le|un|una|the|a|an) ", "", spoken)
+    return MissingExercise(message=message, exercise=name)
 
 
 def _sets(

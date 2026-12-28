@@ -15,6 +15,8 @@ import { syncPendingWorkouts } from '@/offline/workouts.js';
 import useOnlineStatus from '@/hooks/useOnlineStatus.js';
 import { createContinuousListener, isSpeechSupported } from '@/lib/speech.js';
 import { speak, stopSpeaking } from '@/lib/tts.js';
+import { createEditorActions } from '@/lib/voiceEditor.js';
+import { createHomeSession } from '@/lib/voiceHome.js';
 import { createVoiceSession, voicePhrases, voiceText } from '@/lib/voiceSession.js';
 import { createWakeLock } from '@/lib/wakeLock.js';
 
@@ -44,9 +46,15 @@ const voiceApi = {
       .catch(markNetwork);
   },
   // Undo targets server ids returned by execute, not local editor ids.
-  deleteSet: (setId) => client.delete(`/sets/${setId}`).catch(markNetwork),
-  deleteWorkoutExercise: (weId) =>
-    client.delete(`/workout-exercises/${weId}`).catch(markNetwork),
+  // A correction may still be waiting to sync: send it first, or the revisions fork.
+  deleteSet: async (setId) => {
+    await syncFirst();
+    return client.delete(`/sets/${setId}`).catch(markNetwork);
+  },
+  deleteWorkoutExercise: async (weId) => {
+    await syncFirst();
+    return client.delete(`/workout-exercises/${weId}`).catch(markNetwork);
+  },
 };
 
 const EMPTY = {
@@ -60,14 +68,18 @@ const EMPTY = {
   lastIgnored: '',
 };
 
+// `page`: the open workout, for voiceEditor.js. `home`: the Home page, for voiceHome.js.
 export default function useVoiceWorkout({
   workoutId,
+  page,
+  home,
   locale,
   getExerciseNames,
   onWorkoutChanged,
   onFinished,
 }) {
   const online = useOnlineStatus();
+  const ready = Boolean(home) || workoutId != null;
   const [supported] = useState(() => isSpeechSupported());
   const [active, setActive] = useState(false);
   const [listening, setListening] = useState(false);
@@ -79,11 +91,12 @@ export default function useVoiceWorkout({
 
   const activeRef = useRef(false);
   const sessionRef = useRef(null);
+  const actionsRef = useRef(null);
   const listenerRef = useRef(null);
   const wakeLockRef = useRef(null);
   const idleRef = useRef(null);
   const callbacks = useRef({});
-  callbacks.current = { getExerciseNames, onWorkoutChanged, onFinished };
+  callbacks.current = { getExerciseNames, onWorkoutChanged, onFinished, page, home };
 
   const stop = useCallback(() => {
     activeRef.current = false;
@@ -92,6 +105,7 @@ export default function useVoiceWorkout({
     listenerRef.current = null;
     sessionRef.current?.dispose();
     sessionRef.current = null;
+    actionsRef.current = null;
     wakeLockRef.current?.disable();
     wakeLockRef.current = null;
     setActive(false);
@@ -136,14 +150,20 @@ export default function useVoiceWorkout({
     }, IDLE_OFF_MS);
   }, [locale, sayAndStop]);
 
-  const start = useCallback(() => {
-    if (activeRef.current || !supported || !online || workoutId == null) return;
+  // `greeted`: started by voice from the Home, so go straight to the first exercise.
+  const start = useCallback(({ greeted = false } = {}) => {
+    if (activeRef.current || !supported || !online || !ready) return;
     setError(null);
     setState(EMPTY);
 
-    const session = createVoiceSession({
+    // Always the latest render: the session lives longer than one.
+    const latest = (key) => new Proxy({}, { get: (_, name) => callbacks.current[key][name] });
+    const actions = page ? createEditorActions({ locale, page: latest('page') }) : null;
+    const session = (home ? createHomeSession : createVoiceSession)({
       workoutId,
       locale,
+      actions,
+      home: home && latest('home'),
       api: voiceApi,
       speak: talk,
       onChange: setState,
@@ -183,6 +203,7 @@ export default function useVoiceWorkout({
 
     const wakeLock = createWakeLock({ onChange: setWakeLockHeld });
     sessionRef.current = session;
+    actionsRef.current = actions;
     listenerRef.current = listener;
     wakeLockRef.current = wakeLock;
     activeRef.current = true;
@@ -191,8 +212,18 @@ export default function useVoiceWorkout({
     listener.start();
     bumpIdle();
     // Spoken from the click handler chain: unlocks TTS on Android.
-    session.announce(voiceText(locale).started);
-  }, [bumpIdle, locale, online, sayAndStop, stop, supported, talk, workoutId]);
+    session.announce(
+      home ? session.greeting() : greeted ? actions.greeting() : voiceText(locale).started
+    );
+  }, [bumpIdle, Boolean(home), locale, online, Boolean(page), ready, sayAndStop, stop, supported, talk, workoutId]);
+
+  /** Say something the user did not ask for: `text(actions, plan)`. Silent when voice is off. */
+  const tell = useCallback((text) => {
+    const session = sessionRef.current;
+    if (!session || !actionsRef.current) return;
+    bumpIdle();
+    session.announce(text(actionsRef.current, session.snapshot().plan));
+  }, [bumpIdle]);
 
   // Offline → voice off; manual entry (and the offline queue) keeps working.
   useEffect(() => {
@@ -223,7 +254,7 @@ export default function useVoiceWorkout({
   return {
     supported,
     online,
-    ready: workoutId != null,
+    ready,
     active,
     listening,
     speaking,
@@ -235,5 +266,7 @@ export default function useVoiceWorkout({
     state,
     start,
     stop,
+    tell,
+    keepAwake: useCallback(() => { if (activeRef.current) bumpIdle(); }, [bumpIdle]),
   };
 }

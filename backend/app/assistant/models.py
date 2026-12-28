@@ -140,6 +140,14 @@ class ProviderInterpretation(BaseModel):
         return self
 
 
+class MissingExercise(ProviderInterpretation):
+    """Command understood, exercise not in the catalog. Only the rules return it, so the
+    schema sent to the LLM does not change."""
+
+    status: Literal["unknown"] = "unknown"
+    exercise: str
+
+
 # ---- HTTP output ---------------------------------------------------------
 
 

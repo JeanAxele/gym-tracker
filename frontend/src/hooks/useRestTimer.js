@@ -7,11 +7,13 @@ import { beep, unlockAudio } from '@/lib/sound.js';
 // Not worth an alert when the phone was asleep long past the end.
 const LATE_MS = 10_000;
 
-export default function useRestTimer(workoutId) {
+export default function useRestTimer(workoutId, onEnd) {
   const [length, setLength] = useState(getRestSeconds);
   const [endAt, setEndAt] = useState(() => loadRunning(workoutId));
   const [left, setLeft] = useState(() => (endAt ? secondsLeft(endAt) : 0));
   const alerted = useRef(false);
+  const ended = useRef(onEnd);
+  ended.current = onEnd;
 
   const run = useCallback((next) => {
     alerted.current = false;
@@ -20,11 +22,12 @@ export default function useRestTimer(workoutId) {
     setLeft(next ? secondsLeft(next) : 0);
   }, [workoutId]);
 
-  const start = useCallback(() => {
-    if (!length) return;
+  const startFor = useCallback((seconds) => {
+    if (!seconds) return;
     unlockAudio();
-    run(Date.now() + length * 1000);
-  }, [length, run]);
+    run(Date.now() + seconds * 1000);
+  }, [run]);
+  const start = useCallback(() => startFor(length), [length, startFor]);
 
   const stop = useCallback(() => run(null), [run]);
   const adjust = (seconds) => run(Math.max(Date.now(), endAt) + seconds * 1000);
@@ -42,7 +45,9 @@ export default function useRestTimer(workoutId) {
       if (remaining > 0 || alerted.current) return;
       alerted.current = true;
       saveRunning(workoutId, null);
-      if (Date.now() - endAt < LATE_MS) beep(2);
+      if (Date.now() - endAt >= LATE_MS) return;
+      beep(2);
+      ended.current?.();
     };
     tick();
     const timer = window.setInterval(tick, 250);
@@ -53,5 +58,5 @@ export default function useRestTimer(workoutId) {
     };
   }, [endAt, workoutId]);
 
-  return { length, choose, visible: endAt != null, left, start, stop, adjust };
+  return { length, choose, visible: endAt != null, left, start, startFor, stop, adjust };
 }

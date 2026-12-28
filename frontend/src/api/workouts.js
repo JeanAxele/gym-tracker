@@ -31,6 +31,16 @@ export function addWorkoutExercise(id, exercise) {
   });
 }
 
+/** Undo of a removal: the same exercise, sets included, back in its place. */
+export function restoreWorkoutExercise(id, removed) {
+  return editLocalWorkout(id, (_, workout) => {
+    const item = { ...removed, id: localId(), sets: removed.sets.map((set) => ({ ...set, id: localId() })) };
+    workout.exercises.splice(removed.order_index, 0, item);
+    workout.exercises = workout.exercises.map((exercise, index) => ({ ...exercise, order_index: index }));
+    return item;
+  });
+}
+
 export function deleteWorkoutExercise(id, exerciseId) {
   return editLocalWorkout(id, (_, workout) => {
     workout.exercises = workout.exercises
