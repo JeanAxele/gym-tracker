@@ -30,7 +30,7 @@ The planned roadmap (Phases 1–9, `AI_HANDOFF.md` §8) is complete. Later work 
 ### Tests and deploy
 
 * CI on every push and pull request: backend pytest, frontend Vitest and build, Playwright E2E
-* `scripts/auto-deploy.sh` publishes a new `main` commit only when the three checks are green, and
+* `scripts/auto-deploy.sh` publishes a new `main` commit only when the checks are green, with the app already built by GitHub, and
   goes back to the previous version if the deploy fails
 
 ## Not done

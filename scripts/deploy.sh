@@ -4,10 +4,13 @@
 #   From the PC:     powershell -File scripts/deploy.ps1
 #   On the server:   bash ~/gym-tracker/scripts/deploy.sh
 #
-# Steps: pull main (fast-forward only) → backend deps → DB backup + alembic
-# upgrade (only when a migration is pending) → frontend build into a temp dir,
-# then swapped in (the live site keeps serving the old build meanwhile) →
-# site restart through the alwaysdata API.
+# Steps: get the frontend GitHub has built for this commit → pull main →
+# backend deps → DB backup + alembic upgrade (only when a migration is pending)
+# → swap the frontend in → site restart through the alwaysdata API.
+#
+# Nothing is built here: npm needs more memory than the server allows (the
+# process was killed). The builds are on the `site-build` branch, see
+# publish-build.sh. The previous one stays in frontend/dist-old for a rollback.
 #
 # Restart needs an alwaysdata API token in $TOKEN_FILE (chmod 600). Create it
 # at https://admin.alwaysdata.com/token/ and save it ON THE SERVER only.
@@ -25,7 +28,14 @@ ACCOUNT="${ALWAYSDATA_ACCOUNT:-$(whoami)}"
 SITE_URL="${SITE_URL:-https://gymtracker.alwaysdata.net}"
 PY="$APP_DIR/.venv/bin/python"
 
+BUILD_WAIT_SECONDS="${BUILD_WAIT_SECONDS:-600}"  # GitHub publishes the build just after the tests
+
 step() { printf '\n==> %s\n' "$*"; }
+built_from() { sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' "$1/version.json" 2>/dev/null || true; }
+find_build() {
+  git fetch -q origin "+refs/heads/site-build:refs/remotes/origin/site-build" 2>/dev/null || return 0
+  git log -1 --format=%H --fixed-strings --grep="Build of $1" origin/site-build
+}
 
 cd "$APP_DIR"
 
@@ -36,6 +46,37 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 1
 fi
 git fetch --prune origin
+sha="$(git rev-parse "$REF^{commit}")"
+
+# First of all, so that a missing build stops here with nothing changed.
+step "frontend: build of ${sha:0:7}"
+rm -rf frontend/dist-next
+if [ "$(built_from frontend/dist)" = "$sha" ]; then
+  echo "already in place"
+elif [ "$(built_from frontend/dist-old)" = "$sha" ]; then
+  cp -a frontend/dist-old frontend/dist-next
+  echo "taken from the previous version"
+else
+  build="$(find_build "$sha")"
+  waited=0
+  while [ -z "$build" ] && [ "$waited" -lt "$BUILD_WAIT_SECONDS" ]; do
+    [ "$waited" = 0 ] && echo "waiting for GitHub to publish it"
+    sleep 10
+    waited=$((waited + 10))
+    build="$(find_build "$sha")"
+  done
+  if [ -z "$build" ]; then
+    echo "No build for $sha: check the publish job on GitHub Actions." >&2
+    exit 1
+  fi
+  mkdir -p frontend/dist-next
+  git archive "$build" | tar -x -C frontend/dist-next
+  test -f frontend/dist-next/index.html && test -f frontend/dist-next/sw.js
+  [ "$(built_from frontend/dist-next)" = "$sha" ]
+  echo "downloaded"
+fi
+
+step "git: checkout"
 # Files created by hand on the server and later committed (e.g. backend/site_entry.py)
 # block the checkout as "untracked would be overwritten": drop them only if identical.
 for f in $(git diff --name-only HEAD "$REF" --diff-filter=A); do
@@ -48,7 +89,7 @@ for f in $(git diff --name-only HEAD "$REF" --diff-filter=A); do
     fi
   fi
 done
-git checkout -q -B "$BRANCH" "$REF"
+git checkout -q -B "$BRANCH" "$sha"
 git log --oneline -1
 
 step "backend: dependencies"
@@ -70,18 +111,13 @@ else
 fi
 cd "$APP_DIR"
 
-step "frontend: build"
-cd frontend
-npm ci --no-audit --no-fund --loglevel=error
-rm -rf dist-next
-VITE_API_BASE_URL=/api npx vite build --outDir dist-next --emptyOutDir --logLevel warn
-printf '{"commit":"%s"}\n' "$(git rev-parse HEAD)" > dist-next/version.json  # public: which commit is live
-test -f dist-next/index.html && test -f dist-next/sw.js
-rm -rf dist-old
-[ -d dist ] && mv dist dist-old
-mv dist-next dist
-rm -rf dist-old
-cd "$APP_DIR"
+if [ -d frontend/dist-next ]; then
+  step "frontend: swap"
+  rm -rf frontend/dist-old
+  if [ -d frontend/dist ]; then mv frontend/dist frontend/dist-old; fi
+  mv frontend/dist-next frontend/dist
+fi
+rm -rf frontend/node_modules  # left by the builds once made here
 
 step "restart site"
 if [ -s "$TOKEN_FILE" ]; then

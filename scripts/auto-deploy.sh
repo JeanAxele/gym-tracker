@@ -19,13 +19,16 @@ main() {
   STATE_DIR="${STATE_DIR:-$HOME/gym-data/auto-deploy}"
   TOKEN_FILE="${ALWAYSDATA_TOKEN_FILE:-$HOME/.config/alwaysdata/token}"
   CHECKS_API="${CHECKS_API:-https://api.github.com/repos/JeanAxele/gym-tracker/commits}"
-  REQUIRED_CHECKS="${REQUIRED_CHECKS:-backend frontend e2e}"
+  REQUIRED_CHECKS="${REQUIRED_CHECKS:-backend frontend e2e publish}"
   KEEP_SNAPSHOTS="${KEEP_SNAPSHOTS:-10}"
   PY="$APP_DIR/.venv/bin/python"
 
   mkdir -p "$STATE_DIR"
   chmod 700 "$STATE_DIR"
   [ -e "$STATE_DIR/paused" ] && exit 0
+  # One at a time: a run by hand must not meet the scheduled one.
+  exec 9> "$STATE_DIR/lock"
+  flock -n 9 || exit 0
 
   cd "$APP_DIR"
   git fetch -q --prune origin

@@ -81,6 +81,8 @@ node_modules/
 # Build output
 dist/
 dist-ssr/
+dist-next/
+dist-old/
 build/
 .vite/
 .next/

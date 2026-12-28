@@ -1,32 +1,24 @@
 # Ultimo riepilogo
 
 **Data:** 28 dicembre 2026
-**Branch:** `feat/comodita-manuale`
-**Compito:** usare l'app a mano piu in fretta
+**Branch:** `fix/pubblicazione-senza-npm`
+**Compito:** sbloccare la pubblicazione del sito
 
-## Modifiche
+## Problema
 
-- **Tasti - e + sul peso:** 2,5 kg alla volta, 1 kg sotto i 10 kg. Su una serie ancora da fare preparano il peso, senza registrarla, e le serie dopo lo seguono. Su una serie gia fatta la correggono.
-- **Aggiungi serie:** propone il peso della serie prima, non quello dell'ultimo allenamento.
-- **Recupero per esercizio:** menu con l'orologio in ogni esercizio. "Generale" usa il recupero scelto in alto. Vale anche a voce.
-- **Peso insolito:** avvisa se il peso e almeno il doppio dell'ultima volta o meno di un quinto (600 o 6 al posto di 60). Salva comunque.
+Il server provava a pubblicare ogni nuova versione, ma `npm ci` veniva terminato (`Killed`), quasi certamente per poca memoria. Tornava indietro ogni volta, e anche il ritorno falliva perche ricostruiva l'app.
 
-## Dove sta il codice
+## Soluzione
 
-- `stepWeight` e `isUnusualWeight` in `frontend/src/lib/tracking.js`.
-- `getOwnRests` e `setOwnRest` in `frontend/src/lib/restTimer.js`.
-- `handleAdjustWeight` in `frontend/src/pages/WorkoutEditorPage.jsx`.
-
-## Limiti
-
-- Il recupero per esercizio resta su quel telefono, come quello generale.
+- **GitHub costruisce l'app.** Il nuovo job `publish` salva sul branch `site-build` gli stessi file provati dai test E2E, un commit per versione.
+- **Il server la scarica.** `deploy.sh` prende la versione giusta prima di toccare qualsiasi cosa: se manca, si ferma senza cambiare niente.
+- **Ritorno indietro senza npm.** La versione precedente resta in `frontend/dist-old`.
+- **Una pubblicazione alla volta,** anche se la lanci a mano mentre parte quella automatica.
 
 ## Verifiche
 
-- Frontend e build: passati. Test E2E: 46 su 46 in locale. Backend e database non cambiano.
+Provato su un server finto, con npm bloccato: pubblicazione riuscita, sito giu dopo la pubblicazione, build mancante, build arrivata dopo, due avvii insieme. Il job `publish` su GitHub e il server vero si provano solo dopo l'unione a `main`.
 
-## Prossimi passi
+## Da sapere
 
-1. Grafici dei progressi e riepilogo della settimana.
-2. Esercizi personali anche senza rete, esportazione dei dati.
-3. Documentazione per studiare il progetto.
+Il branch `site-build` lo gestisce GitHub: non va modificato ne unito a `main`.
