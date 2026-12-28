@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { saveWorkoutAsTemplate } from '@/api/workouts.js';
@@ -26,7 +27,7 @@ export default function SaveAsTemplateDialog({
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Il nome della scheda è obbligatorio');
+      setError(t('Template name is required'));
       return;
     }
     setSaving(true);
@@ -35,19 +36,19 @@ export default function SaveAsTemplateDialog({
       const template = await saveWorkoutAsTemplate(workoutId, trimmed);
       onSaved?.(template);
     } catch (err) {
-      setError(err?.message || 'Non è stato possibile creare la scheda.');
+      setError(err?.message || t('Could not save as a template.'));
       setSaving(false);
     }
   };
 
   return (
-    <Modal open={open} title="Salva come scheda" onClose={saving ? undefined : onClose}>
+    <Modal open={open} title={t('Save as My Template')} onClose={saving ? undefined : onClose}>
       <div className="flex flex-col gap-4 p-4">
         <p className="text-sm text-muted-foreground">
-          Usa solo le serie registrate. Il nome non deve esistere già.
+          {t('Uses recorded sets only. Duplicate names are rejected.')}
         </p>
         <AppInput
-          label="Nome della scheda"
+          label={t('Template name')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="off"
@@ -63,10 +64,10 @@ export default function SaveAsTemplateDialog({
         )}
         <div className="flex flex-col gap-3">
           <AppButton block loading={saving} onClick={handleSave}>
-            {saving ? 'Salvataggio…' : 'Salva scheda'}
+            {saving ? t('Saving…') : t('Save template')}
           </AppButton>
           <AppButton variant="ghost" block disabled={saving} onClick={onClose}>
-            Annulla
+            {t('Cancel')}
           </AppButton>
         </div>
       </div>

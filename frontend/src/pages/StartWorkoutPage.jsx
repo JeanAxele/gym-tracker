@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -20,7 +21,7 @@ export default function StartWorkoutPage() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(sessionMetaSchema),
-    defaultValues: { name: 'Allenamento', date: toDateInputValue() },
+    defaultValues: { name: t('Workout'), date: toDateInputValue() },
   });
 
   const submit = async (values) => {
@@ -32,7 +33,7 @@ export default function StartWorkoutPage() {
       });
       navigate(`/workouts/${created.id}/edit`, { replace: true });
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile iniziare l’allenamento.');
+      setServerError(err?.message || t('Could not start the workout.'));
     }
   };
 
@@ -42,12 +43,12 @@ export default function StartWorkoutPage() {
         <button
           type="button"
           onClick={() => navigate('/home')}
-          aria-label="Indietro"
+          aria-label={t('Back')}
           className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <h1 className="text-2xl font-bold tracking-tight">Nuovo allenamento</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('New workout')}</h1>
       </header>
 
       <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-6">
@@ -62,23 +63,23 @@ export default function StartWorkoutPage() {
         )}
 
         <AppInput
-          label="Nome allenamento"
+          label={t('Workout name')}
           autoComplete="off"
           error={errors.name?.message}
           {...register('name')}
         />
         <AppInput
-          label="Data"
+          label={t('Date')}
           type="date"
           error={errors.date?.message}
           {...register('date')}
         />
 
         <AppButton type="submit" block size="lg" loading={isSubmitting}>
-          {isSubmitting ? 'Avvio…' : 'Inizia allenamento'}
+          {isSubmitting ? t('Starting…') : t('Start workout')}
         </AppButton>
         <AppButton type="button" variant="ghost" block onClick={() => navigate('/home')}>
-          Annulla
+          {t('Cancel')}
         </AppButton>
       </form>
     </PageContainer>

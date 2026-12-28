@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, AlertCircle, Mic, RotateCw } from 'lucide-react';
@@ -211,7 +212,7 @@ export default function WorkoutEditorPage() {
     ),
     getExerciseNames: () =>
       blocksRef.current
-        .flatMap(({ exercise }) => [exercise?.name, exerciseNameLabel(exercise?.name)])
+        .flatMap(({ exercise }) => [exercise?.name, exerciseNameLabel(exercise?.name, 'it')])
         .filter(Boolean),
     onWorkoutChanged: async () => {
       const before = countSets();
@@ -237,11 +238,11 @@ export default function WorkoutEditorPage() {
     if (!workout) return false;
     const trimmed = name.trim();
     if (!trimmed) {
-      setServerError('Il nome dell’allenamento è obbligatorio');
+      setServerError(t('Workout name is required'));
       return false;
     }
     if (!date) {
-      setServerError('La data è obbligatoria');
+      setServerError(t('Date is required'));
       return false;
     }
     setServerError(null);
@@ -252,7 +253,7 @@ export default function WorkoutEditorPage() {
       setData((current) => ({ ...current, name: trimmed, date }));
       return true;
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile salvare nome o data.');
+      setServerError(err?.message || t('Could not save name or date.'));
       return false;
     }
   };
@@ -277,7 +278,7 @@ export default function WorkoutEditorPage() {
         .then((rows) => suggestWeights(lastWeightMap(rows)))
         .catch(() => {});
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile aggiungere l’esercizio.');
+      setServerError(err?.message || t('Could not add the exercise.'));
     } finally {
       setBusy(false);
     }
@@ -292,7 +293,7 @@ export default function WorkoutEditorPage() {
       blocksRef.current = next;
       setBlocks(next);
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile togliere l’esercizio.');
+      setServerError(err?.message || t('Could not remove the exercise.'));
     } finally {
       setBusy(false);
     }
@@ -311,7 +312,7 @@ export default function WorkoutEditorPage() {
     try {
       await reorderWorkoutExercises(id, next.map((block) => block.workout_exercise_id));
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile cambiare l’ordine.');
+      setServerError(err?.message || t('Could not change the order.'));
     }
   };
 
@@ -373,7 +374,7 @@ export default function WorkoutEditorPage() {
         return true;
       } catch (error) {
         if (lastWrites.current.get(key) === signature) lastWrites.current.delete(key);
-        setServerError(error.message || 'Non è stato possibile salvare la serie.');
+        setServerError(error.message || t('Could not save the set.'));
         return false;
       }
     });
@@ -435,7 +436,7 @@ export default function WorkoutEditorPage() {
         };
       });
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile eliminare la serie.');
+      setServerError(err?.message || t('Could not delete the set.'));
     } finally {
       setBusy(false);
     }
@@ -456,7 +457,9 @@ export default function WorkoutEditorPage() {
       block.rows.some((row) => setRowError(row, trackingOf(block.exercise)))
     );
     if (invalid) {
-      setServerError(`Correggi la serie evidenziata di ${exerciseDisplayName(invalid.exercise)} prima di chiudere.`);
+      setServerError(
+        t('Fix the highlighted set of {name} before finishing.', { name: exerciseDisplayName(invalid.exercise) })
+      );
       return;
     }
     if (!(await Promise.all(pendingWrites.current.values())).every(Boolean)) return;
@@ -469,9 +472,9 @@ export default function WorkoutEditorPage() {
       const missing = rows.filter(({ row, primary }) => !row.set_id && hasPrimaryValue(row, primary)).length;
       if (missing || !rows.some(({ row }) => row.set_id)) {
         setFinishWarning(
-          missing === 0 ? 'Non hai registrato nessuna serie.'
-            : missing === 1 ? 'Resta 1 serie prevista senza spunta: non verrà salvata.'
-              : `Restano ${missing} serie previste senza spunta: non verranno salvate.`
+          missing === 0 ? t('You have not logged any sets.')
+            : missing === 1 ? t('1 planned set has no check mark and will not be saved.')
+              : t('{n} planned sets have no check mark and will not be saved.', { n: missing })
         );
         return;
       }
@@ -485,14 +488,14 @@ export default function WorkoutEditorPage() {
       setData(updated);
       navigate(`/workouts/${id}`, { replace: true });
     } catch (err) {
-      setServerError(err?.message || 'Non è stato possibile chiudere l’allenamento.');
+      setServerError(err?.message || t('Could not finish the workout.'));
       setBusy(false);
     }
   };
 
   const openAssistant = async (workoutExerciseId = null) => {
     try {
-      if (!navigator.onLine) throw new Error('L’assistente vocale ha bisogno della rete.');
+      if (!navigator.onLine) throw new Error(t('The voice assistant requires a connection.'));
       const context = await remoteWorkoutContext(id, workoutExerciseId);
       setAssistantContext(context);
       setAssistantOpen(true);
@@ -520,7 +523,7 @@ export default function WorkoutEditorPage() {
   };
 
   const selectedLabel = useMemo(
-    () => (isActive ? 'Allenamento in corso' : 'Allenamento concluso'),
+    () => (isActive ? t('Active session') : t('Completed session')),
     [isActive]
   );
 
@@ -530,21 +533,21 @@ export default function WorkoutEditorPage() {
         <button
           type="button"
           onClick={() => navigate(`/workouts/${id}`)}
-          aria-label="Indietro"
+          aria-label={t('Back')}
           className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight">Modifica allenamento</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('Edit workout')}</h1>
           <p className="text-xs text-muted-foreground">{selectedLabel}</p>
         </div>
         <button
           type="button"
           onClick={() => openAssistant(null)}
           disabled={!voice.online}
-          aria-label="Assistente vocale"
-          title={voice.online ? 'Assistente vocale' : 'L’assistente vocale ha bisogno della rete'}
+          aria-label={t('Voice assistant')}
+          title={voice.online ? t('Voice assistant') : t('Voice assistant needs a connection')}
           className="inline-flex disabled:pointer-events-none disabled:opacity-40 h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Mic className="h-5 w-5" aria-hidden="true" />
@@ -555,19 +558,19 @@ export default function WorkoutEditorPage() {
         <StatusView
           icon={Loader2}
           spinIcon
-          title="Carico l’allenamento…"
-          description="Recupero i dettagli."
+          title={t('Loading workout…')}
+          description={t('Fetching the session details.')}
         />
       ) : error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Allenamento non caricato"
+          title={t("Couldn't load workout")}
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Riprova
+            {t('Try again')}
           </AppButton>
         </StatusView>
       ) : (
@@ -600,14 +603,14 @@ export default function WorkoutEditorPage() {
             serverError={serverError}
           />
           {isActive && <RestTimerBar rest={rest} />}
-          <Modal open={Boolean(finishWarning)} title="Chiudere l’allenamento?" onClose={() => setFinishWarning(null)}>
+          <Modal open={Boolean(finishWarning)} title={t('Finish the workout?')} onClose={() => setFinishWarning(null)}>
             <div className="flex flex-col gap-3 p-4">
               <p className="text-sm">{finishWarning}</p>
               <AppButton type="button" block size="lg" onClick={() => setFinishWarning(null)}>
-                Torna all’allenamento
+                {t('Back to the workout')}
               </AppButton>
               <AppButton type="button" block variant="outline" onClick={() => handleFinish({ confirmed: true })}>
-                Chiudi lo stesso
+                {t('Finish anyway')}
               </AppButton>
             </div>
           </Modal>

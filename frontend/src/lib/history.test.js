@@ -56,6 +56,6 @@ describe('history', () => {
     expect(formatShortSet({ reps: 10, weight_kg: 62.5 })).toBe('10×62.5 kg');
     expect(formatShortSet({ reps: 10, weight_kg: 0 })).toBe('10');
     expect(formatShortSet({ duration_seconds: 90 })).toBe('1m 30s');
-    expect(formatVolume(1620)).toBe('1.620 kg');
+    expect(formatVolume(1620)).toBe('1,620 kg');
   });
 });

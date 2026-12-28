@@ -5,6 +5,7 @@
 // Usage:
 //   const { data, error, loading, reload } = useAsync(() => getWorkout(id), [id]);
 
+import { t } from '@/lib/i18n.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export default function useAsync(asyncFn, deps = []) {
@@ -26,7 +27,7 @@ export default function useAsync(asyncFn, deps = []) {
         if (active) setData(result);
       })
       .catch((err) => {
-        if (active) setError(err?.message || 'Qualcosa è andato storto.');
+        if (active) setError(err?.message || t('Something went wrong.'));
       })
       .finally(() => {
         if (active) setLoading(false);

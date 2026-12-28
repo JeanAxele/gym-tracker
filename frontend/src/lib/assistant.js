@@ -1,8 +1,9 @@
 // Pure helpers for interpret/execute payloads and clarification.
 
+import { t } from '@/lib/i18n.js';
 import { exerciseNameLabel } from '@/lib/exerciseNames.js';
 
-const TRACKING = { reps: 'ripetizioni', duration: 'tempo', distance: 'distanza' };
+const TRACKING = { reps: t('reps'), duration: t('time'), distance: t('distance') };
 
 export function interpretPayload({
   text,
@@ -100,11 +101,11 @@ export function candidateLabel(reason, candidate) {
     return [candidate.name, candidate.date].filter(Boolean).join(' · ');
   }
   if (reason === 'template') {
-    const scope = candidate.is_global ? 'Predefinita' : 'Personale';
+    const scope = candidate.is_global ? t('Global') : t('Personal');
     return `${candidate.name} (${scope})`;
   }
   if (reason === 'workout_exercise') {
-    return exerciseNameLabel(candidate.exercise_name) || `Esercizio ${candidate.id}`;
+    return exerciseNameLabel(candidate.exercise_name) || t('Exercise {id}', { id: candidate.id });
   }
   const tracking = candidate.primary_tracking_type
     ? ` · ${TRACKING[candidate.primary_tracking_type] ?? candidate.primary_tracking_type}`

@@ -1,6 +1,7 @@
 // Training history, computed from the workouts already stored on the phone, so it
 // works offline. Warm-up sets never count.
 
+import { localeTag } from '@/lib/i18n.js';
 import { formatDistance, formatDuration } from '@/utils/format.js';
 import { trackingOf } from '@/lib/tracking.js';
 
@@ -62,4 +63,4 @@ export function formatShortSet(set) {
   return set.weight_kg != null && weightOf(set) > 0 ? `${metric}×${weightOf(set)} kg` : metric;
 }
 
-export const formatVolume = (kg) => `${kg.toLocaleString('it-IT', { useGrouping: 'always' })} kg`;
+export const formatVolume = (kg) => `${kg.toLocaleString(localeTag(), { useGrouping: 'always' })} kg`;

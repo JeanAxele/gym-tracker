@@ -1,6 +1,7 @@
 // Centralized Axios instance + interceptors.
 // All other api/*.js modules import from here.
 
+import { t } from '@/lib/i18n.js';
 import axios from 'axios';
 import { serverMessage } from '../lib/serverMessages.js';
 import { getToken } from '../utils/storage.js';
@@ -36,7 +37,7 @@ axiosClient.interceptors.response.use(
         await saveSnapshot(response.config, body.data).catch(() => {});
         return body.data;
       }
-      throw new Error(serverMessage(body.error) || 'Richiesta non riuscita');
+      throw new Error(serverMessage(body.error) || t('Request failed'));
     }
     return body;
   },

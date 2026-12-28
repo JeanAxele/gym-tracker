@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { serverMessage } from '@/lib/serverMessages.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Mic, MicOff, Type } from 'lucide-react';
@@ -19,13 +20,13 @@ import { getAssistantLocale, setAssistantLocale } from '@/utils/storage.js';
 
 function speechMessage(code) {
   if (code === 'microphone_denied') {
-    return 'Microfono bloccato. Scrivi il comando.';
+    return t('Microphone blocked. Type the command instead.');
   }
   if (code === 'unavailable') {
-    return 'Qui la voce non è disponibile. Scrivi il comando.';
+    return t('Voice input is unavailable here. Type instead.');
   }
-  if (code === 'no_speech') return 'Non ho sentito niente. Riprova o scrivi.';
-  return 'Non ho sentito bene. Scrivi il comando.';
+  if (code === 'no_speech') return t('No speech heard. Try again or type.');
+  return t('Could not hear that. Type instead.');
 }
 
 export default function VoiceAssistantSheet({
@@ -103,7 +104,7 @@ export default function VoiceAssistantSheet({
       }
       setPhase('error');
     } catch (err) {
-      setError(err?.message || 'L’assistente non ha risposto');
+      setError(err?.message || t('Assistant request failed'));
       setPhase('error');
     }
   };
@@ -127,7 +128,7 @@ export default function VoiceAssistantSheet({
         return;
       }
       if (data.status === 'error') {
-        setError(serverMessage(data.message) || 'Comando non eseguito');
+        setError(serverMessage(data.message) || t('Could not run that command'));
         setPhase('error');
         onExecuted?.(data);
         return;
@@ -135,7 +136,7 @@ export default function VoiceAssistantSheet({
       setPhase('success');
       onExecuted?.(data);
     } catch (err) {
-      setError(err?.message || 'Comando non eseguito');
+      setError(err?.message || t('Could not run that command'));
       setPhase('error');
     }
   };
@@ -159,9 +160,9 @@ export default function VoiceAssistantSheet({
     : text;
 
   const title = useMemo(() => {
-    if (typeOnly) return 'Assistente';
-    if (speech.listening) return 'In ascolto…';
-    return 'Assistente vocale';
+    if (typeOnly) return t('Assistant');
+    if (speech.listening) return t('Listening…');
+    return t('Voice assistant');
   }, [speech.listening, typeOnly]);
 
   return (
@@ -187,7 +188,7 @@ export default function VoiceAssistantSheet({
           {typeOnly ? (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <Type className="h-3.5 w-3.5" aria-hidden="true" />
-              Solo testo
+              {t('Type only')}
             </span>
           ) : null}
         </div>
@@ -197,7 +198,7 @@ export default function VoiceAssistantSheet({
         ) : null}
 
         <AppInput
-          label="Comando"
+          label={t('Command')}
           placeholder={locale.startsWith('it') ? 'es. aggiungi panca piana' : 'e.g. add bench press'}
           value={displayText}
           onChange={(event) => setText(event.target.value)}
@@ -221,7 +222,7 @@ export default function VoiceAssistantSheet({
               ) : (
                 <Mic className="h-4 w-4" aria-hidden="true" />
               )}
-              {speech.listening ? 'Stop' : 'Parla'}
+              {speech.listening ? 'Stop' : t('Speak')}
             </AppButton>
           )}
           <AppButton
@@ -233,7 +234,7 @@ export default function VoiceAssistantSheet({
             {phase === 'interpreting' ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : null}
-            Invia
+            {t('Send')}
           </AppButton>
         </div>
 
@@ -242,10 +243,10 @@ export default function VoiceAssistantSheet({
             <p className="text-sm font-medium">{result.preview}</p>
             <div className="flex gap-2">
               <AppButton type="button" variant="outline" onClick={() => setPhase('idle')}>
-                Annulla
+                {t('Cancel')}
               </AppButton>
               <AppButton type="button" block onClick={() => runExecute(pendingCommands)}>
-                Conferma
+                {t('Confirm')}
               </AppButton>
             </div>
           </div>
@@ -254,7 +255,7 @@ export default function VoiceAssistantSheet({
         {phase === 'clarification' ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
-              {serverMessage(result?.message) || 'Scegline uno'}
+              {serverMessage(result?.message) || t('Choose one')}
             </p>
             {(result?.candidates || []).map((candidate) => (
               <AppButton
@@ -273,19 +274,19 @@ export default function VoiceAssistantSheet({
         {phase === 'executing' ? (
           <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Aggiorno l’allenamento…
+            {t('Updating workout…')}
           </p>
         ) : null}
 
         {phase === 'success' ? (
           <p className="text-sm font-medium text-primary">
-            {serverMessage(result?.preview || result?.execute?.message) || 'Fatto'}
+            {serverMessage(result?.preview || result?.execute?.message) || t('Done')}
           </p>
         ) : null}
 
         {phase === 'error' ? (
           <p className="text-sm text-destructive">
-            {serverMessage(error || result?.message) || 'Qualcosa è andato storto'}
+            {serverMessage(error || result?.message) || t('Something went wrong')}
           </p>
         ) : null}
       </div>

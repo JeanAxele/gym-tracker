@@ -15,7 +15,7 @@ import { syncPendingWorkouts } from '@/offline/workouts.js';
 import useOnlineStatus from '@/hooks/useOnlineStatus.js';
 import { createContinuousListener, isSpeechSupported } from '@/lib/speech.js';
 import { speak, stopSpeaking } from '@/lib/tts.js';
-import { createVoiceSession, voiceText } from '@/lib/voiceSession.js';
+import { createVoiceSession, voicePhrases, voiceText } from '@/lib/voiceSession.js';
 import { createWakeLock } from '@/lib/wakeLock.js';
 
 const IDLE_OFF_MS = 10 * 60 * 1000;
@@ -229,6 +229,7 @@ export default function useVoiceWorkout({
     speaking,
     interim,
     wakeLockHeld,
+    phrases: voicePhrases(locale),
     wakeLockSupported: typeof navigator !== 'undefined' && Boolean(navigator.wakeLock),
     error,
     state,

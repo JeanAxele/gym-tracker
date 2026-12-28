@@ -1,5 +1,6 @@
 // NotFoundPage - friendly 404 with a route back into the app.
 
+import { t } from '@/lib/i18n.js';
 import { Link } from 'react-router-dom';
 import { Compass } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/AppButton.jsx';
@@ -11,13 +12,13 @@ export default function NotFoundPage() {
         <Compass className="h-8 w-8" aria-hidden="true" />
       </div>
       <div className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight">Pagina non trovata</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t('Page not found')}</h1>
         <p className="text-sm text-muted-foreground">
-          La pagina che cerchi non esiste.
+          {t("The page you're looking for doesn't exist.")}
         </p>
       </div>
       <Link to="/home" className={buttonVariants({ size: 'lg' })}>
-        Torna alla Home
+        {t('Back to home')}
       </Link>
     </main>
   );

@@ -1,6 +1,7 @@
 // RegisterForm - react-hook-form + zod validation, wired to AuthContext.register.
 // On success the user is registered, logged in, and routed to /home.
 
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -58,7 +59,7 @@ export default function RegisterForm() {
     } catch (err) {
       // Qui finiscono gli errori lato server (es. "Email already registered"
       // con status 409): li mostriamo nel banner rosso in cima al form.
-      setServerError(err?.message || 'Non è stato possibile creare l’account. Riprova.');
+      setServerError(err?.message || t('Unable to create your account. Please try again.'));
     }
   };
 
@@ -83,10 +84,10 @@ export default function RegisterForm() {
         type="email"
         inputMode="email"
         autoComplete="email"
-        placeholder="nome@esempio.it"
+        placeholder={t('you@example.com')}
         leftIcon={<Mail className="h-4 w-4" />}
         // errors.email?.message: se Zod ha bocciato l'email, qui appare il
-        // messaggio (es. "Inserisci un’email valida") sotto al campo.
+        // messaggio (es. t('Enter a valid email address')) sotto al campo.
         error={errors.email?.message}
         // {...register('email')}: "aggancia" questo input al campo `email` del
         // form (gestisce value, onChange, onBlur, ref) senza scriverli a mano.
@@ -97,15 +98,15 @@ export default function RegisterForm() {
         label="Password"
         type={showPassword ? 'text' : 'password'}
         autoComplete="new-password"
-        placeholder="Almeno 8 caratteri"
-        hint={!errors.password ? 'Usa almeno 8 caratteri.' : undefined}
+        placeholder={t('At least 8 characters')}
+        hint={!errors.password ? t('Use at least 8 characters.') : undefined}
         leftIcon={<Lock className="h-4 w-4" />}
         error={errors.password?.message}
         rightSlot={
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? 'Nascondi password' : 'Mostra password'}
+            aria-label={showPassword ? t('Hide password') : t('Show password')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -115,17 +116,17 @@ export default function RegisterForm() {
       />
 
       <AppInput
-        label="Conferma password"
+        label={t('Confirm password')}
         type={showPassword ? 'text' : 'password'}
         autoComplete="new-password"
-        placeholder="Ripeti la password"
+        placeholder={t('Re-enter your password')}
         leftIcon={<Lock className="h-4 w-4" />}
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
 
       <AppButton type="submit" block size="lg" loading={isSubmitting} className="mt-2">
-        {isSubmitting ? 'Creazione account…' : 'Crea account'}
+        {isSubmitting ? t('Creating account…') : t('Create account')}
       </AppButton>
     </form>
   );

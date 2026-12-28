@@ -1,5 +1,7 @@
-// The API answers in English. Known messages are shown in Italian; an unknown one is
+// The API answers in English. With the app in Italian, known messages are translated; an unknown one is
 // kept, because a technical detail is still more useful than nothing.
+
+import { language } from './i18n.js';
 
 const EXACT = {
   'Invalid email or password': 'Email o password non corretti.',
@@ -60,8 +62,8 @@ const PATTERNS = [
   [/^Request failed with status code (\d+)$/, 'Errore del server ($1).'],
 ];
 
-export function serverMessage(message) {
-  if (!message) return message;
+export function serverMessage(message, lang = language()) {
+  if (!message || lang !== 'it') return message;
   if (Object.hasOwn(EXACT, message)) return EXACT[message];
   for (const [pattern, text] of PATTERNS) {
     if (pattern.test(message)) return message.replace(pattern, text);

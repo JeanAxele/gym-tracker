@@ -1,6 +1,7 @@
 // Live Session editor. Draft set rows stay client-side until the primary
 // metric is recorded via granular Set APIs.
 
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { AlertCircle, ArrowUpDown, Check, Dumbbell, Plus } from 'lucide-react';
 
@@ -13,15 +14,15 @@ import { formatPlannedHint } from '@/lib/tracking.js';
 import { formatClock, REST_OPTIONS } from '@/lib/restTimer.js';
 
 const NAME_SUGGESTIONS = [
-  'Petto',
-  'Gambe',
-  'Schiena',
-  'Braccia',
-  'Spalle',
-  'Bicipiti e tricipiti',
-  'Polpacci',
-  'Powerlifting',
-  'Addominali',
+  t('Chest Day'),
+  t('Leg Day'),
+  t('Back Day'),
+  t('Arms Day'),
+  t('Shoulders Day'),
+  t('Biceps and Triceps Day'),
+  t('Calf Day'),
+  t('Powerlifting Day'),
+  t('Abs'),
   'Stretching',
 ];
 
@@ -72,8 +73,8 @@ export default function WorkoutForm({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <AppInput
-            label="Nome allenamento"
-            placeholder="es. Petto e tricipiti"
+            label={t('Workout name')}
+            placeholder={t('e.g. Push Day')}
             maxLength={120}
             autoComplete="off"
             value={name}
@@ -88,7 +89,7 @@ export default function WorkoutForm({
           {showNameSuggestions && (
             <div
               role="listbox"
-              aria-label="Nomi suggeriti"
+              aria-label={t('Workout name suggestions')}
               className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {NAME_SUGGESTIONS.map((suggestion) => (
@@ -107,7 +108,7 @@ export default function WorkoutForm({
         </div>
 
         <AppInput
-          label="Data"
+          label={t('Date')}
           type="date"
           value={date}
           onChange={(e) => onDateChange(e.target.value)}
@@ -118,7 +119,7 @@ export default function WorkoutForm({
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Esercizi
+            {t('Exercises')}
           </h2>
           {canReorder ? (
             <AppButton
@@ -129,7 +130,7 @@ export default function WorkoutForm({
               onClick={() => setReordering((value) => !value)}
             >
               <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
-              {reordering ? 'Fatto' : 'Riordina'}
+              {reordering ? t('Done') : t('Reorder')}
             </AppButton>
           ) : (
             <span className="text-xs text-muted-foreground">{exercises.length}</span>
@@ -138,7 +139,7 @@ export default function WorkoutForm({
 
         {isActive && rest && (
           <label className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            Recupero dopo ogni serie
+            {t('Rest timer after each set')}
             <select
               value={rest.length}
               onChange={(e) => rest.choose(Number(e.target.value))}
@@ -146,7 +147,7 @@ export default function WorkoutForm({
             >
               {[...new Set([...REST_OPTIONS, rest.length])].sort((a, b) => a - b).map((seconds) => (
                 <option key={seconds} value={seconds}>
-                  {seconds ? formatClock(seconds) : 'No'}
+                  {seconds ? formatClock(seconds) : t('Off')}
                 </option>
               ))}
             </select>
@@ -159,7 +160,7 @@ export default function WorkoutForm({
               <Dumbbell className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Aggiungi il primo esercizio. Una serie è salvata quando compare la spunta.
+              {t('Add your first exercise. A set is saved when it shows the check mark.')}
             </p>
           </div>
         ) : (
@@ -215,7 +216,7 @@ export default function WorkoutForm({
           onClick={() => setPickerOpen(true)}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Aggiungi esercizio
+          {t('Add exercise')}
         </AppButton>
       </section>
 
@@ -223,7 +224,7 @@ export default function WorkoutForm({
         {isActive && (
           <AppButton type="button" block size="lg" disabled={busy} onClick={onFinish}>
             <Check className="h-4 w-4" aria-hidden="true" />
-            Fine allenamento
+            {t('Finish Workout')}
           </AppButton>
         )}
         <AppButton
@@ -233,7 +234,7 @@ export default function WorkoutForm({
           disabled={busy}
           onClick={onSaveAsTemplate}
         >
-          Salva come scheda
+          {t('Save as My Template')}
         </AppButton>
       </div>
 

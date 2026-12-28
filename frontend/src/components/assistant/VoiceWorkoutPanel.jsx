@@ -1,14 +1,15 @@
 // Hands-free voice mode control for the live Session editor.
 // Inactive: one button (disabled offline). Active: sticky status card.
 
+import { t } from '@/lib/i18n.js';
 import { exerciseNameLabel } from '@/lib/exerciseNames.js';
 import { Headphones, Loader2, Mic, Square, Volume2 } from 'lucide-react';
 
 import AppButton from '@/components/ui/AppButton.jsx';
 
 function errorText(code) {
-  if (code === 'microphone_denied') return 'Microfono bloccato: abilitalo nelle impostazioni del sito.';
-  if (code === 'unavailable') return 'Il riconoscimento vocale si è interrotto. Riprova.';
+  if (code === 'microphone_denied') return t('Microphone blocked: allow it in the site settings.');
+  if (code === 'unavailable') return t('Speech recognition stopped. Try again.');
   return null;
 }
 
@@ -17,11 +18,11 @@ export default function VoiceWorkoutPanel({ voice }) {
 
   if (!active) {
     const hint = !online
-      ? 'Voce disponibile solo online: continua con l\'inserimento manuale.'
+      ? t('Voice works only online: keep logging by hand.')
       : !supported
-        ? 'Questo browser non supporta il riconoscimento vocale (usa Chrome).'
+        ? t('This browser has no speech recognition (use Chrome).')
         : !voice.ready
-          ? "Attendi che l'allenamento sia sincronizzato con il server."
+          ? t('Wait for the workout to sync with the server.')
           : errorText(voice.error);
     return (
       <div className="flex flex-col gap-1.5">
@@ -33,7 +34,7 @@ export default function VoiceWorkoutPanel({ voice }) {
           onClick={voice.start}
         >
           <Headphones className="h-4 w-4" aria-hidden="true" />
-          Modalità vocale
+          {t('Voice mode')}
         </AppButton>
         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       </div>
@@ -43,15 +44,15 @@ export default function VoiceWorkoutPanel({ voice }) {
   let status;
   let StatusIcon = Mic;
   if (voice.speaking) {
-    status = 'Sto parlando…';
+    status = t('Speaking…');
     StatusIcon = Volume2;
   } else if (state.busy) {
-    status = 'Elaboro…';
+    status = t('Working…');
     StatusIcon = Loader2;
   } else if (voice.listening) {
-    status = 'In ascolto';
+    status = t('Listening');
   } else {
-    status = 'Riavvio microfono…';
+    status = t('Restarting the microphone…');
   }
 
   return (
@@ -79,14 +80,14 @@ export default function VoiceWorkoutPanel({ voice }) {
 
       {state.plan ? (
         <p className="text-sm">
-          <span className="font-semibold">{exerciseNameLabel(state.plan.name)}</span> · serie{' '}
-          {state.plan.done}/{state.plan.total} — di&apos; <em>fine serie</em>
+          <span className="font-semibold">{exerciseNameLabel(state.plan.name)}</span> ·{' '}
+          {t('set {done}/{total}, say', state.plan)} <em>{voice.phrases.setDone}</em>
         </p>
       ) : null}
 
       {state.finishPending ? (
         <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
-          Chiusura allenamento in corso — di&apos; <em>annulla</em> per fermarla
+          {t('Finishing the workout. To stop, say')} <em>{voice.phrases.undo}</em>
         </p>
       ) : null}
 
@@ -99,19 +100,19 @@ export default function VoiceWorkoutPanel({ voice }) {
       ) : null}
 
       <dl className="grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
-        <dt className="text-muted-foreground">Sentito</dt>
+        <dt className="text-muted-foreground">{t('Heard')}</dt>
         <dd className="truncate">{voice.interim || state.lastHeard || '—'}</dd>
-        <dt className="text-muted-foreground">Risposta</dt>
+        <dt className="text-muted-foreground">{t('Reply')}</dt>
         <dd>{state.lastSpoken || '—'}</dd>
       </dl>
       {state.lastIgnored ? (
         <p className="text-xs text-muted-foreground">
-          Ignorato (non sembra un comando): “{state.lastIgnored}”
+          {t('Ignored (not a command): “{text}”', { text: state.lastIgnored })}
         </p>
       ) : null}
       {!voice.wakeLockHeld ? (
         <p className="text-xs text-muted-foreground">
-          Lo schermo potrebbe spegnersi: tienilo acceso, a schermo spento l&apos;ascolto si ferma.
+          {t('The screen may turn off: keep it on, listening stops when it is off.')}
         </p>
       ) : null}
     </section>

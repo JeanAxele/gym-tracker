@@ -1,6 +1,7 @@
 // Round timer: choose rounds, work and pause, then a full-screen countdown readable
 // from a distance. Every completed round is saved as a set.
 
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { Pause, Play, SkipForward, X } from 'lucide-react';
 import Modal from '@/components/ui/Modal.jsx';
@@ -14,9 +15,9 @@ import { exerciseDisplayName } from '@/lib/tracking.js';
 import { cn } from '@/lib/utils.js';
 
 const FIELDS = [
-  ['rounds', 'Round', ROUND_OPTIONS, String],
-  ['work', 'Durata del round', WORK_OPTIONS, formatClock],
-  ['pause', 'Pausa', PAUSE_OPTIONS, (seconds) => (seconds ? formatClock(seconds) : 'Nessuna')],
+  ['rounds', t('Rounds'), ROUND_OPTIONS, String],
+  ['work', t('Round length'), WORK_OPTIONS, formatClock],
+  ['pause', t('Rest between rounds'), PAUSE_OPTIONS, (seconds) => (seconds ? formatClock(seconds) : t('None'))],
 ];
 
 export default function RoundTimer({ exercise, onRound, onClose }) {
@@ -27,7 +28,7 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
 
   if (!timer.active) {
     return (
-      <Modal open title={`Timer a round: ${name}`} onClose={onClose}>
+      <Modal open title={t('Round timer: {name}', { name })} onClose={onClose}>
         <div className="flex flex-col gap-4 p-4">
           {FIELDS.map(([key, label, options, format]) => (
             <label key={key} className="flex items-center justify-between gap-3 text-sm font-medium">
@@ -45,7 +46,7 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
             </label>
           ))}
           <p className="text-sm text-muted-foreground">
-            Parte dopo 10 secondi. Ogni round finito viene salvato come serie.
+            {t('Starts after 10 seconds. Every finished round is saved as a set.')}
           </p>
           <AppButton
             type="button"
@@ -57,7 +58,7 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
             }}
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            Avvia
+            {t('Start|timer')}
           </AppButton>
         </div>
       </Modal>
@@ -66,15 +67,15 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
 
   const working = timer.phase?.kind === 'work';
   const title = timer.over
-    ? 'Finito!'
-    : working ? `Round ${timer.phase.round} di ${timer.rounds}`
-      : timer.phase.kind === 'pause' ? 'Pausa' : 'Preparati';
+    ? t('Done!')
+    : working ? t('Round {n} of {total}', { n: timer.phase.round, total: timer.rounds })
+      : timer.phase.kind === 'pause' ? t('Rest') : t('Get ready');
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Timer a round in corso"
+      aria-label={t('Round timer running')}
       className={cn(
         'fixed inset-0 z-50 flex flex-col items-center justify-between px-6 py-8 pb-safe pt-safe',
         working ? 'bg-primary text-primary-foreground' : 'bg-background text-foreground'
@@ -84,16 +85,16 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
       <div className="flex flex-col items-center gap-3 text-center">
         <p className="text-3xl font-bold">{title}</p>
         {timer.over ? (
-          <p className="text-lg">I round sono salvati tra le serie.</p>
+          <p className="text-lg">{t('Your rounds are saved as sets.')}</p>
         ) : (
           <>
-            <p role="timer" aria-label="Tempo del round" className="text-[6.5rem] font-extrabold leading-none tabular-nums">
+            <p role="timer" aria-label={t('Round time')} className="text-[6.5rem] font-extrabold leading-none tabular-nums">
               {formatClock(timer.left)}
             </p>
             {timer.phase.kind === 'pause' && (
-              <p className="text-lg">Poi round {timer.phase.round} di {timer.rounds}</p>
+              <p className="text-lg">{t('Next: round {n} of {total}', { n: timer.phase.round, total: timer.rounds })}</p>
             )}
-            {timer.paused && <p className="text-lg font-semibold">In pausa</p>}
+            {timer.paused && <p className="text-lg font-semibold">{t('Paused')}</p>}
           </>
         )}
       </div>
@@ -102,17 +103,17 @@ export default function RoundTimer({ exercise, onRound, onClose }) {
           <div className="flex gap-3">
             <AppButton type="button" variant="secondary" size="lg" className="min-w-0 flex-1 px-2" onClick={timer.toggle}>
               {timer.paused ? <Play className="h-5 w-5" aria-hidden="true" /> : <Pause className="h-5 w-5" aria-hidden="true" />}
-              {timer.paused ? 'Riprendi' : 'Pausa'}
+              {timer.paused ? t('Resume') : t('Pause')}
             </AppButton>
             <AppButton type="button" variant="secondary" size="lg" className="min-w-0 flex-1 px-2" onClick={timer.next}>
               <SkipForward className="h-5 w-5" aria-hidden="true" />
-              {working ? 'Round finito' : 'Salta'}
+              {working ? t('Round done') : t('Skip')}
             </AppButton>
           </div>
         )}
         <AppButton type="button" variant="secondary" size="lg" block onClick={onClose}>
           <X className="h-5 w-5" aria-hidden="true" />
-          {timer.over ? 'Chiudi' : 'Interrompi'}
+          {timer.over ? t('Close') : t('Stop')}
         </AppButton>
       </div>
     </div>

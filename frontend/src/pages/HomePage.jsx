@@ -1,6 +1,7 @@
 // HomePage - landing screen after auth. Fetches the workout history and renders
 // it with loading / error / empty states. CTA to create a new workout.
 
+import { t } from '@/lib/i18n.js';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dumbbell, Mic, Plus, Loader2, AlertCircle, RotateCw } from 'lucide-react';
@@ -21,7 +22,7 @@ import WorkoutList from '@/components/workouts/WorkoutList.jsx';
 export default function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const name = user?.email ? user.email.split('@')[0] : 'atleta';
+  const name = user?.email ? user.email.split('@')[0] : t('athlete');
   const [assistantOpen, setAssistantOpen] = useState(false);
 
   const { data: workouts, error, loading, reload } = useAsync(listWorkouts, []);
@@ -41,7 +42,7 @@ export default function HomePage() {
     <PageContainer className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-sm text-muted-foreground">Bentornato, soldato!</p>
+          <p className="text-sm text-muted-foreground">{t('Welcome back Soldier!')}</p>
           <h1 className="truncate text-2xl font-bold capitalize tracking-tight">{name}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -49,8 +50,8 @@ export default function HomePage() {
             type="button"
             onClick={() => setAssistantOpen(true)}
             disabled={!online}
-            aria-label="Assistente vocale"
-            title={online ? 'Assistente vocale' : 'L’assistente vocale ha bisogno della rete'}
+            aria-label={t('Voice assistant')}
+            title={online ? t('Voice assistant') : t('Voice assistant needs a connection')}
             className="inline-flex disabled:pointer-events-none disabled:opacity-40 h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Mic className="h-5 w-5" aria-hidden="true" />
@@ -59,10 +60,10 @@ export default function HomePage() {
             <Link
               to="/workouts/new"
               className={cn(buttonVariants({ size: 'sm' }))}
-              aria-label="Nuovo allenamento"
+              aria-label={t('New workout')}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Nuovo
+              {t('New')}
             </Link>
           )}
         </div>
@@ -72,30 +73,30 @@ export default function HomePage() {
         <StatusView
           icon={Loader2}
           spinIcon
-          title="Carico gli allenamenti…"
-          description="Recupero il tuo storico."
+          title={t('Loading workouts…')}
+          description={t('Fetching your training history.')}
         />
       ) : error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Allenamenti non caricati"
+          title={t("Couldn't load workouts")}
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Riprova
+            {t('Try again')}
           </AppButton>
         </StatusView>
       ) : (workouts ?? []).length === 0 ? (
         <StatusView
           icon={Dumbbell}
-          title="Ancora nessun allenamento"
-          description="Registra il primo per vedere i tuoi progressi."
+          title={t('No workouts yet')}
+          description={t('Log your first session to start tracking your progress.')}
         >
           <Link to="/workouts/new" className={cn(buttonVariants({ size: 'lg' }), 'mt-1')}>
             <Plus className="h-5 w-5" aria-hidden="true" />
-            Nuovo allenamento
+            {t('New workout')}
           </Link>
         </StatusView>
       ) : (

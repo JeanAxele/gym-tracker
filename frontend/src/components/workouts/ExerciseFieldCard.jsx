@@ -1,5 +1,6 @@
 // ExerciseFieldCard - one Session exercise with recorded Sets + client drafts.
 
+import { t } from '@/lib/i18n.js';
 import { muscleGroupLabel } from '@/lib/exerciseNames.js';
 import { ArrowDown, ArrowUp, Mic, Plus, Timer, X } from 'lucide-react';
 import AppButton from '@/components/ui/AppButton.jsx';
@@ -41,7 +42,7 @@ export default function ExerciseFieldCard({
         type="button"
         onClick={() => onMove(step)}
         disabled={busy || disabled}
-        aria-label={`Sposta ${label} ${exerciseDisplayName(exercise)}`}
+        aria-label={t(label, { name: exerciseDisplayName(exercise) })}
         className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-input text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon className="h-5 w-5" aria-hidden="true" />
@@ -50,8 +51,8 @@ export default function ExerciseFieldCard({
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-2 shadow-sm">
         <p className="min-w-0 flex-1 truncate font-semibold">{exerciseDisplayName(exercise)}</p>
-        {arrow(-1, ArrowUp, 'su', isFirst)}
-        {arrow(1, ArrowDown, 'giù', isLast)}
+        {arrow(-1, ArrowUp, 'Move {name} up', isFirst)}
+        {arrow(1, ArrowDown, 'Move {name} down', isLast)}
       </div>
     );
   }
@@ -64,7 +65,7 @@ export default function ExerciseFieldCard({
             {exerciseDisplayName(exercise)}
             {isArchivedExercise(exercise) && (
               <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Archiviato
+                {t('Archived')}
               </span>
             )}
           </p>
@@ -78,7 +79,7 @@ export default function ExerciseFieldCard({
           )}
           {lastTime && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Ultima volta ({formatDate(lastTime.date)}): {lastTime.sets.map(formatShortSet).join(', ')}
+              {t('Last time ({date}): {sets}', { date: formatDate(lastTime.date), sets: lastTime.sets.map(formatShortSet).join(', ') })}
             </p>
           )}
         </div>
@@ -88,7 +89,7 @@ export default function ExerciseFieldCard({
               type="button"
               onClick={onAskAssistant}
               disabled={busy}
-              aria-label={`Comando vocale per ${exerciseDisplayName(exercise)}`}
+              aria-label={t('Voice command for {name}', { name: exerciseDisplayName(exercise) })}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Mic className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +99,7 @@ export default function ExerciseFieldCard({
             type="button"
             onClick={onRemoveExercise}
             disabled={busy}
-            aria-label={`Togli ${exerciseDisplayName(exercise)}`}
+            aria-label={t('Remove {name}', { name: exerciseDisplayName(exercise) })}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -127,12 +128,12 @@ export default function ExerciseFieldCard({
       <div className="flex flex-wrap items-center gap-2">
         <AppButton type="button" variant="ghost" size="sm" disabled={busy} onClick={onAddRow}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Aggiungi serie
+          {t('Add set')}
         </AppButton>
         {onOpenRounds && tracking.primary === 'duration' && (
           <AppButton type="button" variant="outline" size="sm" disabled={busy} onClick={onOpenRounds}>
             <Timer className="h-4 w-4" aria-hidden="true" />
-            Timer a round
+            {t('Round timer')}
           </AppButton>
         )}
       </div>

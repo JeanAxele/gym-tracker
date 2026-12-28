@@ -1,8 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { formatVolume } from './history.js';
+import { setLanguage } from './i18n.js';
 import { exerciseNameLabel, matchesExercise, muscleGroupLabel } from './exerciseNames.js';
 import { serverMessage } from './serverMessages.js';
 
 describe('Italian labels', () => {
+  beforeEach(() => setLanguage('it'));
+  afterEach(() => setLanguage('en'));
+
+  it('uses the original names and messages in English', () => {
+    setLanguage('en');
+    expect(exerciseNameLabel('Bench Press')).toBe('Bench Press');
+    expect(serverMessage('Set not found')).toBe('Set not found');
+    expect(exerciseNameLabel('Bench Press', 'it')).toBe('Panca piana'); // the voice can differ
+  });
+
+  it('formats numbers the Italian way', () => {
+    expect(formatVolume(1620)).toBe('1.620 kg');
+  });
+
   it('translates the catalog and leaves personal names alone', () => {
     expect(exerciseNameLabel('Bench Press')).toBe('Panca piana');
     expect(exerciseNameLabel('Panca di Marco')).toBe('Panca di Marco');

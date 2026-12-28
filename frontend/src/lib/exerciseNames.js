@@ -1,5 +1,7 @@
-// Italian names for the predefined catalog. Display only: the database, the API and the
+// Italian names for the predefined catalog, used when the app is in Italian. Display only: the database, the API and the
 // voice rules keep the original names. Personal exercises are shown as the user wrote them.
+
+import { language } from './i18n.js';
 
 const NAMES = {
   'Bench Press': 'Panca piana',
@@ -43,17 +45,19 @@ const GROUPS = {
   Core: 'Addome', Boxing: 'Boxe', Stretching: 'Stretching',
 };
 
-export const exerciseNameLabel = (name) => (Object.hasOwn(NAMES, name) ? NAMES[name] : name);
-export const muscleGroupLabel = (group) => (Object.hasOwn(GROUPS, group) ? GROUPS[group] : group);
+export const exerciseNameLabel = (name, lang = language()) =>
+  (lang === 'it' && Object.hasOwn(NAMES, name) ? NAMES[name] : name);
+export const muscleGroupLabel = (group) =>
+  (language() === 'it' && Object.hasOwn(GROUPS, group) ? GROUPS[group] : group);
 
 /** Italian name, original name, synonyms and muscle group all match. */
 export function matchesExercise(exercise, query) {
   const q = query.trim().toLowerCase();
   return [
     exercise.name,
-    exerciseNameLabel(exercise.name),
+    exerciseNameLabel(exercise.name, 'it'),
     exercise.muscle_group,
-    muscleGroupLabel(exercise.muscle_group),
+    GROUPS[exercise.muscle_group],
     ...(exercise.synonyms || []).map((item) => item.synonym ?? item),
   ].some((text) => String(text || '').toLowerCase().includes(q));
 }

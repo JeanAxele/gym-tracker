@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, Loader2, AlertCircle, RotateCw, Plus, Play, Pencil } from 'lucide-react';
 
@@ -15,14 +16,14 @@ function TemplateRow({ template, onStart, startingId }) {
       <Link to={`/templates/${template.id}`} className="min-w-0 flex-1">
         <p className="truncate font-semibold leading-tight">{template.name}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {template.is_global ? 'Predefinita' : 'Mia scheda'}
+          {template.is_global ? t('Global') : t('My template')}
         </p>
       </Link>
       <div className="flex shrink-0 items-center gap-2">
         {!template.is_global && (
           <Link
             to={`/templates/${template.id}/edit`}
-            aria-label={`Modifica ${template.name}`}
+            aria-label={t('Edit {name}', { name: template.name })}
             className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}
           >
             <Pencil className="h-4 w-4" />
@@ -34,7 +35,7 @@ function TemplateRow({ template, onStart, startingId }) {
           onClick={() => onStart(template.id)}
         >
           <Play className="h-4 w-4" aria-hidden="true" />
-          Inizia
+          {t('Start')}
         </AppButton>
       </div>
     </div>
@@ -57,7 +58,7 @@ export default function TemplatesPage() {
       const workout = await startTemplate(templateId);
       navigate(`/workouts/${workout.id}/edit`);
     } catch (err) {
-      setStartError(err?.message || 'Non è stato possibile avviare la scheda.');
+      setStartError(err?.message || t('Could not start the template.'));
       setStartingId(null);
     }
   };
@@ -65,14 +66,14 @@ export default function TemplatesPage() {
   return (
     <PageContainer className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Schede</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t('Templates')}</h1>
         <Link
           to="/templates/new"
           className={cn(buttonVariants({ size: 'sm' }))}
-          aria-label="Nuova scheda"
+          aria-label={t('New template')}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Nuova
+          {t('New|template')}
         </Link>
       </header>
 
@@ -84,30 +85,30 @@ export default function TemplatesPage() {
         <StatusView
           icon={Loader2}
           spinIcon
-          title="Carico le schede…"
-          description="Recupero le schede predefinite e le tue."
+          title={t('Loading templates…')}
+          description={t('Fetching global and personal templates.')}
         />
       ) : error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Schede non caricate"
+          title={t("Couldn't load templates")}
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Riprova
+            {t('Try again')}
           </AppButton>
         </StatusView>
       ) : (
         <div className="flex flex-col gap-8">
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Schede
+              {t('Templates')}
             </h2>
             {globals.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nessuna scheda predefinita. Puoi crearne una tua.
+                {t('No global templates yet. You can still create your own.')}
               </p>
             ) : (
               globals.map((template) => (
@@ -123,17 +124,17 @@ export default function TemplatesPage() {
 
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Le mie schede
+              {t('My Templates')}
             </h2>
             {mine.length === 0 ? (
               <StatusView
                 icon={ClipboardList}
-                title="Nessuna scheda personale"
-                description="Creane una, personalizzane una predefinita o salva un allenamento."
+                title={t('No personal templates')}
+                description={t('Create one, personalize a global template, or save a Session.')}
               >
                 <Link to="/templates/new" className={cn(buttonVariants())}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Nuova scheda
+                  {t('New template')}
                 </Link>
               </StatusView>
             ) : (

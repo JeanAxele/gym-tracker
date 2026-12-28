@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n.js';
 import { exerciseNameLabel } from '@/lib/exerciseNames.js';
 import { formatDistance, formatDuration } from '@/utils/format.js';
 
@@ -40,7 +41,7 @@ export function shouldDeleteSetViaApi(row) {
 }
 
 export function exerciseDisplayName(exercise) {
-  return exerciseNameLabel(exercise?.name) || 'Esercizio sconosciuto';
+  return exerciseNameLabel(exercise?.name) || t('Unknown exercise');
 }
 
 export function isArchivedExercise(exercise) {
@@ -54,17 +55,17 @@ export function setRowError(row, tracking) {
   if (showsField(tracking, 'reps') && has(row.reps)) {
     const reps = Number(row.reps);
     if (!Number.isInteger(reps) || reps < 1 || reps > 9999) {
-      return 'Le ripetizioni devono essere un numero intero da 1 a 9999.';
+      return t('Reps must be a whole number from 1 to 9999.');
     }
   }
   if (showsField(tracking, 'duration') && has(row.duration_seconds)
       && !Number.isInteger(Number(row.duration_seconds))) {
-    return 'Il tempo deve essere in secondi interi.';
+    return t('Time must be in whole seconds.');
   }
   if (has(row.weight_kg)) {
     const weight = Number(row.weight_kg);
     if (!(weight >= 0 && weight < 10000) || Number(weight.toFixed(2)) !== weight) {
-      return 'Il peso deve essere tra 0 e 9999,99 kg, con al massimo 2 decimali.';
+      return t('Weight must be from 0 to 9999.99 kg, with up to 2 decimals.');
     }
   }
   return null;
@@ -165,7 +166,7 @@ function rangeText(min, max, format) {
 export function formatPlannedHint(we) {
   if (!we) return '';
   const parts = [];
-  if (we.planned_sets) parts.push(`${we.planned_sets} serie`);
+  if (we.planned_sets) parts.push(`${we.planned_sets} ${we.planned_sets === 1 ? t('set') : t('sets')}`);
   const reps = rangeText(
     we.planned_reps_min,
     we.planned_reps_max,
@@ -181,7 +182,7 @@ export function formatPlannedHint(we) {
     we.planned_distance_meters_max,
     formatDistance
   );
-  if (reps) parts.push(`${reps} rip.`);
+  if (reps) parts.push(`${reps} ${t('reps|short')}`);
   if (duration) parts.push(duration);
   if (distance) parts.push(distance);
   return parts.join(' · ');
@@ -189,11 +190,11 @@ export function formatPlannedHint(we) {
 
 export function formatSetLine(set) {
   const bits = [];
-  if (set.reps != null) bits.push(`${set.reps} rip.`);
+  if (set.reps != null) bits.push(`${set.reps} ${t('reps|short')}`);
   if (set.duration_seconds != null) bits.push(formatDuration(set.duration_seconds));
   if (set.distance_meters != null) bits.push(formatDistance(set.distance_meters));
   if (set.weight_kg != null) bits.push(`${set.weight_kg} kg`);
-  return bits.filter(Boolean).join(' · ') || 'Registrata';
+  return bits.filter(Boolean).join(' · ') || t('Logged');
 }
 
 export function lastWeightMap(rows = []) {
