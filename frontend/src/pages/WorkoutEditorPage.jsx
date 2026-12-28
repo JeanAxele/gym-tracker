@@ -98,13 +98,18 @@ export default function WorkoutEditorPage() {
   const lastWrites = useRef(new Map());
   const touchedRows = useRef(new Set());
   const weightsRef = useRef({});
+  const adjusted = useRef(new Set()); // exercises whose weight was changed with − and +
   const currentExercise = useRef(null); // the one being done, for the voice
   const [rounds, setRounds] = useState(null); // open round timer
   const roundTimer = useRef(null);
   weightsRef.current = weights;
 
   // Prefill the last weight used, only in rows the user has not touched yet.
-  const suggestWeights = (map) => {
+  const suggestWeights = (loaded) => {
+    // Chosen with − and + while the answer was coming: keep the user's.
+    const map = Object.fromEntries(
+      Object.entries(loaded).filter(([exerciseId]) => !adjusted.current.has(Number(exerciseId)))
+    );
     setWeights((current) => ({ ...current, ...map }));
     const next = blocksRef.current.map((block) => ({
       ...block,
@@ -168,7 +173,7 @@ export default function WorkoutEditorPage() {
     const tracking = trackingOf(block.exercise);
     if (setRowError(row, tracking) || !hasPrimaryValue(row, tracking.primary)) return;
     restedRows.current.add(row.clientKey);
-    rest.start();
+    rest.start(block.exercise.id);
   };
 
   const countSets = () =>
@@ -228,7 +233,12 @@ export default function WorkoutEditorPage() {
     currentId: () => currentExercise.current,
     workout: () => workout,
     history: () => history,
-    rest: () => rest,
+    rest: () => ({
+      ...rest,
+      length: rest.lengthFor(
+        blocksRef.current.find((block) => block.workout_exercise_id === currentExercise.current)?.exercise.id
+      ),
+    }),
     rounds: () => roundTimer.current,
     roundConfig: (block, config) => ({ ...loadRoundConfig(block.exercise.muscle_group), ...config }),
     startRounds: (block, config) => {
@@ -312,7 +322,7 @@ export default function WorkoutEditorPage() {
       const changed = blocksRef.current.findLast((block) =>
         block.rows.filter((row) => row.set_id).length > (known.get(block.workout_exercise_id) ?? -1));
       if (changed) currentExercise.current = changed.workout_exercise_id;
-      if (countSets() > before) rest.start(); // "fine serie"
+      if (countSets() > before) rest.start(changed?.exercise.id); // "fine serie"
     },
     onFinished: async () => {
       rest.stop();
@@ -446,6 +456,25 @@ export default function WorkoutEditorPage() {
     return handleRowCommit(workoutExerciseId, setIndex);
   };
 
+  // − and + on the weight. A set already done is corrected; one still to do is only
+  // prepared (never logged), and the next ones follow it.
+  const handleAdjustWeight = (workoutExerciseId, setIndex, weight_kg) => {
+    const block = blocksRef.current.find((item) => item.workout_exercise_id === workoutExerciseId);
+    const row = block?.rows[setIndex];
+    if (!row) return;
+    if (row.set_id || touchedRows.current.has(row.clientKey)) {
+      void handleRowChange(workoutExerciseId, setIndex, { weight_kg });
+      return;
+    }
+    adjusted.current.add(block.exercise.id);
+    setWeights((current) => ({ ...current, [block.exercise.id]: weight_kg }));
+    replaceBlock(workoutExerciseId, (current) => ({
+      ...current,
+      rows: current.rows.map((item, index) =>
+        index < setIndex || item.set_id || touchedRows.current.has(item.clientKey) ? item : { ...item, weight_kg }),
+    }));
+  };
+
   const handleRowCommit = (workoutExerciseId, setIndex) => {
     const block = blocksRef.current.find((item) => item.workout_exercise_id === workoutExerciseId);
     const row = block?.rows[setIndex];
@@ -553,7 +582,8 @@ export default function WorkoutEditorPage() {
       ...block,
       rows: [
         ...block.rows,
-        emptyDraftRow(block.exercise, {}, weights[block.exercise.id]),
+        // Same load as the set before, which may differ from the last workout.
+        emptyDraftRow(block.exercise, {}, block.rows.at(-1)?.weight_kg || weights[block.exercise.id]),
       ],
     }));
   };
@@ -696,6 +726,7 @@ export default function WorkoutEditorPage() {
             onRowRemove={handleRowRemove}
             onRowLeave={handleRowLeave}
             onRowConfirm={handleRowConfirm}
+            onAdjustWeight={handleAdjustWeight}
             lastTime={(exerciseId) => (workout ? lastSession(history, workout, exerciseId) : null)}
             rest={rest}
             onAddRow={handleAddRow}

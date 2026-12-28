@@ -86,7 +86,7 @@ export default function RoundTimer({ exercise, onRound, onClose, onOver, autoSta
   const title = timer.over
     ? t('Done!')
     : working ? t('Round {n} of {total}', { n: timer.phase.round, total: timer.rounds })
-      : timer.phase.kind === 'pause' ? t('Rest') : t('Get ready');
+      : timer.phase.kind === 'pause' ? t('Rest|round') : t('Get ready');
 
   return (
     <div

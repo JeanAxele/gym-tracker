@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  getRestSeconds, loadRunning, saveRunning, secondsLeft, setRestSeconds,
+  getOwnRests, getRestSeconds, loadRunning, saveRunning, secondsLeft, setOwnRest, setRestSeconds,
 } from '@/lib/restTimer.js';
 import { beep, unlockAudio } from '@/lib/sound.js';
 
@@ -9,6 +9,7 @@ const LATE_MS = 10_000;
 
 export default function useRestTimer(workoutId, onEnd) {
   const [length, setLength] = useState(getRestSeconds);
+  const [own, setOwn] = useState(getOwnRests);
   const [endAt, setEndAt] = useState(() => loadRunning(workoutId));
   const [left, setLeft] = useState(() => (endAt ? secondsLeft(endAt) : 0));
   const alerted = useRef(false);
@@ -27,7 +28,10 @@ export default function useRestTimer(workoutId, onEnd) {
     unlockAudio();
     run(Date.now() + seconds * 1000);
   }, [run]);
-  const start = useCallback(() => startFor(length), [length, startFor]);
+  /** After a set of this exercise: its own rest, or the general one. */
+  const lengthFor = (exerciseId) => own[exerciseId] ?? length;
+  const start = (exerciseId) => startFor(lengthFor(exerciseId));
+  const chooseFor = (exerciseId, seconds) => setOwn(setOwnRest(exerciseId, seconds));
 
   const stop = useCallback(() => run(null), [run]);
   const adjust = (seconds) => run(Math.max(Date.now(), endAt) + seconds * 1000);
@@ -58,5 +62,5 @@ export default function useRestTimer(workoutId, onEnd) {
     };
   }, [endAt, workoutId]);
 
-  return { length, choose, visible: endAt != null, left, start, startFor, stop, adjust };
+  return { length, choose, own, lengthFor, chooseFor, visible: endAt != null, left, start, startFor, stop, adjust };
 }

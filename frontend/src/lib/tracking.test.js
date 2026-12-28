@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { kmInputToMeters, partsToSeconds } from '@/utils/format.js';
 import {
+  isUnusualWeight,
+  stepWeight,
   emptyDraftRow,
   exerciseDisplayName,
   formatPlannedHint,
@@ -197,5 +199,26 @@ describe('formatting and last-weight', () => {
     expect(exerciseDisplayName(null)).toBe('Unknown exercise');
     expect(isArchivedExercise({ is_active: false })).toBe(true);
     expect(isArchivedExercise({ is_active: true })).toBe(false);
+  });
+});
+
+describe('weight buttons', () => {
+  it('moves by 2.5 kg, or 1 kg for light weights, never below zero', () => {
+    expect(stepWeight(60, 1)).toBe(62.5);
+    expect(stepWeight('62.5', -1)).toBe(60);
+    expect(stepWeight(10, 1)).toBe(12.5);
+    expect(stepWeight(10, -1)).toBe(9);
+    expect(stepWeight(9, 1)).toBe(10);
+    expect(stepWeight('', 1)).toBe(1);
+    expect(stepWeight(0.5, -1)).toBe(0);
+  });
+
+  it('points out only likely typing mistakes', () => {
+    const last = [{ weight_kg: 50 }, { weight_kg: '60.00' }];
+    expect(isUnusualWeight(600, last)).toBe(true);
+    expect(isUnusualWeight(6, last)).toBe(true);
+    for (const fine of [20, 40, 65, 100, '', 0]) expect(isUnusualWeight(fine, last), String(fine)).toBe(false);
+    expect(isUnusualWeight(12, [{ weight_kg: 5 }])).toBe(false); // small numbers double easily
+    expect(isUnusualWeight(200, undefined)).toBe(false);
   });
 });

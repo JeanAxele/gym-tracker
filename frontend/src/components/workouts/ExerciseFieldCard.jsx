@@ -7,6 +7,7 @@ import AppButton from '@/components/ui/AppButton.jsx';
 import SetRow from './SetRow.jsx';
 import { formatDate } from '@/utils/format.js';
 import { formatShortSet } from '@/lib/history.js';
+import { formatClock, REST_OPTIONS } from '@/lib/restTimer.js';
 import {
   exerciseDisplayName,
   formatPlannedHint,
@@ -31,6 +32,8 @@ export default function ExerciseFieldCard({
   isFirst,
   isLast,
   onOpenRounds,
+  onAdjustWeight,
+  rest,
   busy = false,
 }) {
   const tracking = trackingOf(exercise);
@@ -120,6 +123,8 @@ export default function ExerciseFieldCard({
             onRemove={() => onRowRemove(setIndex)}
             onLeave={() => onRowLeave?.(setIndex)}
             onConfirm={() => onRowConfirm?.(setIndex)}
+            onAdjustWeight={(weight) => onAdjustWeight?.(setIndex, weight)}
+            lastSets={lastTime?.sets}
             canRemove={rows.length > 1 || Boolean(row.set_id)}
           />
         ))}
@@ -135,6 +140,23 @@ export default function ExerciseFieldCard({
             <Timer className="h-4 w-4" aria-hidden="true" />
             {t('Round timer')}
           </AppButton>
+        )}
+        {rest && !tracking.noWeight && ( // rounds and stretches have their own pauses
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Timer className="h-4 w-4" aria-hidden="true" />
+            <select
+              aria-label={t('Rest for {name}', { name: exerciseDisplayName(exercise) })}
+              value={rest.own[exercise.id] ?? 'default'}
+              onChange={(e) =>
+                rest.chooseFor(exercise.id, e.target.value === 'default' ? null : Number(e.target.value))}
+              className="h-11 rounded-lg border border-input bg-background px-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="default">{t('General')}</option>
+              {[...new Set([...REST_OPTIONS, ...Object.values(rest.own)])].sort((a, b) => a - b).map((seconds) => (
+                <option key={seconds} value={seconds}>{seconds ? formatClock(seconds) : t('Off')}</option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
     </div>

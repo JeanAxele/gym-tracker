@@ -1,42 +1,32 @@
 # Ultimo riepilogo
 
 **Data:** 28 dicembre 2026
-**Branch:** `feat/voce-completa`
-**Compito:** usare l'app completamente a voce
+**Branch:** `feat/comodita-manuale`
+**Compito:** usare l'app a mano piu in fretta
 
-## Cosa puoi fare ora
+## Modifiche
 
-Un solo tocco su "Modalita vocale" nella Home, poi tutto a voce, in italiano o in inglese:
-
-- **Iniziare:** "inizia allenamento gambe", "inizia scheda petto", "continua".
-- **Seguire una scheda:** "fine serie" registra la serie prevista e dice la prossima.
-- **Correggere:** "erano 8 a 60", "la seconda serie erano 12", "togli l'ultima serie", "togli la panca", "sposta squat per primo". "Annulla" torna indietro.
-- **Timer:** "recupero 2 minuti", "altri 30 secondi", "avvia 3 round da 3 minuti al sacco", "pausa", "prossimo round". La fine del recupero viene detta a voce.
-- **Domande:** "quanto ho fatto l'ultima volta", "cosa manca", "quante serie ho fatto".
-- **Esercizi nuovi:** se non esiste, propone di crearlo.
-
-Togliere un esercizio con serie registrate chiede conferma. Prima di chiudere, dice quante serie previste restano.
+- **Tasti - e + sul peso:** 2,5 kg alla volta, 1 kg sotto i 10 kg. Su una serie ancora da fare preparano il peso, senza registrarla, e le serie dopo lo seguono. Su una serie gia fatta la correggono.
+- **Aggiungi serie:** propone il peso della serie prima, non quello dell'ultimo allenamento.
+- **Recupero per esercizio:** menu con l'orologio in ogni esercizio. "Generale" usa il recupero scelto in alto. Vale anche a voce.
+- **Peso insolito:** avvisa se il peso e almeno il doppio dell'ultima volta o meno di un quinto (600 o 6 al posto di 60). Salva comunque.
 
 ## Dove sta il codice
 
-- `frontend/src/lib/voiceActions.js`: dalla frase all'azione. Per aggiungere una frase si parte da qui e dal suo test.
-- `frontend/src/lib/voiceEditor.js`: cosa fare e cosa rispondere dentro un allenamento.
-- `frontend/src/lib/voiceHome.js`: la voce nella Home.
-- `frontend/src/lib/voiceSession.js`: ordine dei comandi, conferme, annulla.
-- Backend: per un esercizio sconosciuto `/assistant/interpret` risponde anche `exercise_not_found` con il nome. Nessuna migrazione.
-
-## Verifiche
-
-- Backend, frontend e build: passati. Test E2E: 43 su 43 in locale, prove vocali ripetute 4 volte.
-- Microfono e altoparlante sono simulati: il riconoscimento vero, col rumore della palestra, va provato sul telefono.
+- `stepWeight` e `isUnusualWeight` in `frontend/src/lib/tracking.js`.
+- `getOwnRests` e `setOwnRest` in `frontend/src/lib/restTimer.js`.
+- `handleAdjustWeight` in `frontend/src/pages/WorkoutEditorPage.jsx`.
 
 ## Limiti
 
-- Servono internet e schermo acceso.
-- Il primo tocco resta necessario.
+- Il recupero per esercizio resta su quel telefono, come quello generale.
+
+## Verifiche
+
+- Frontend e build: passati. Test E2E: 46 su 46 in locale. Backend e database non cambiano.
 
 ## Prossimi passi
 
 1. Grafici dei progressi e riepilogo della settimana.
-2. Recupero diverso per esercizio, tasti +/- per il peso.
+2. Esercizi personali anche senza rete, esportazione dei dati.
 3. Documentazione per studiare il progetto.

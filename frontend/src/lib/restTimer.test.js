@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  formatClock, getRestSeconds, loadRunning, saveRunning, secondsLeft, setRestSeconds,
+  formatClock, getOwnRests, getRestSeconds, setOwnRest, loadRunning, saveRunning, secondsLeft, setRestSeconds,
 } from './restTimer.js';
 
 describe('rest timer', () => {
@@ -20,6 +20,17 @@ describe('rest timer', () => {
     expect(getRestSeconds()).toBe(0);
     localStorage.setItem('gym.rest-seconds', 'abc');
     expect(getRestSeconds()).toBe(90);
+  });
+
+  it('keeps a different rest for single exercises', () => {
+    expect(setOwnRest(4, 180)).toEqual({ 4: 180 });
+    expect(setOwnRest(7, 0)).toEqual({ 4: 180, 7: 0 }); // "off" is a choice
+    expect(setOwnRest(4, null)).toEqual({ 7: 0 });
+    expect(getOwnRests()).toEqual({ 7: 0 });
+    localStorage.setItem('gym.rest-by-exercise', '{"1":"x","2":-5,"3":60}');
+    expect(getOwnRests()).toEqual({ 3: 60 });
+    localStorage.setItem('gym.rest-by-exercise', 'broken');
+    expect(getOwnRests()).toEqual({});
   });
 
   it('resumes only the same workout and only before the end', () => {
