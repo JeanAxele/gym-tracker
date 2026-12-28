@@ -9,16 +9,16 @@ export default function LoginPage() {
     <main className="flex min-h-dvh flex-col justify-center px-4 py-10 pt-safe">
       <div className="mx-auto w-full max-w-sm">
         <AuthCard
-          title="Welcome back"
-          subtitle="Sign in to track your workouts"
+          title="Bentornato"
+          subtitle="Accedi per registrare i tuoi allenamenti"
           footer={
             <>
-              New here?{' '}
+              Prima volta qui?{' '}
               <Link
                 to="/register"
                 className="font-semibold text-primary underline-offset-4 hover:underline"
               >
-                Create an account
+                Crea un account
               </Link>
             </>
           }

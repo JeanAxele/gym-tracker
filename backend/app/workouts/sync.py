@@ -109,6 +109,9 @@ def apply_mutation(db: Session, user_id: int, payload: WorkoutMutation) -> dict:
         workout.ended_at = payload.ended_at
 
     db.flush()
+    # Read the children back in their new order: the client maps ids by position, and
+    # a revision computed on the old order would conflict with the next edit.
+    db.expire(workout)
     result = {"workout": detail_with_revision(workout)}
     receipt.result = result
     db.commit()

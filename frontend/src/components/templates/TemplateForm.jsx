@@ -36,7 +36,7 @@ export default function TemplateForm({
   defaultValues,
   onSubmit,
   onCancel,
-  submitLabel = 'Save template',
+  submitLabel = 'Salva scheda',
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [serverError, setServerError] = useState(null);
@@ -80,7 +80,7 @@ export default function TemplateForm({
     try {
       await onSubmit(toPayload(values));
     } catch (err) {
-      setServerError(err?.message || 'Could not save the template.');
+      setServerError(err?.message || 'Non è stato possibile salvare la scheda.');
     }
   };
 
@@ -97,7 +97,7 @@ export default function TemplateForm({
       )}
 
       <AppInput
-        label="Template name"
+        label="Nome della scheda"
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
@@ -106,7 +106,7 @@ export default function TemplateForm({
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Exercises
+            Esercizi
           </h2>
           <span className="text-xs text-muted-foreground">{fields.length}</span>
         </div>
@@ -117,7 +117,7 @@ export default function TemplateForm({
               <Dumbbell className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="text-sm text-muted-foreground">
-              Add exercises and set targets. No weights — those come from Sessions.
+              Aggiungi gli esercizi e gli obiettivi. I pesi li prende dagli allenamenti.
             </p>
           </div>
         ) : (
@@ -145,16 +145,16 @@ export default function TemplateForm({
 
         <AppButton type="button" variant="outline" block onClick={() => setPickerOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add exercise
+          Aggiungi esercizio
         </AppButton>
       </section>
 
       <div className="flex flex-col gap-3 pt-2">
         <AppButton type="submit" block size="lg" loading={isSubmitting}>
-          {isSubmitting ? 'Saving…' : submitLabel}
+          {isSubmitting ? 'Salvataggio…' : submitLabel}
         </AppButton>
         <AppButton type="button" variant="ghost" block onClick={onCancel}>
-          Cancel
+          Annulla
         </AppButton>
       </div>
 

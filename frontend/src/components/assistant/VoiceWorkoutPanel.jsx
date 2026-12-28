@@ -1,6 +1,7 @@
 // Hands-free voice mode control for the live Session editor.
 // Inactive: one button (disabled offline). Active: sticky status card.
 
+import { exerciseNameLabel } from '@/lib/exerciseNames.js';
 import { Headphones, Loader2, Mic, Square, Volume2 } from 'lucide-react';
 
 import AppButton from '@/components/ui/AppButton.jsx';
@@ -78,7 +79,7 @@ export default function VoiceWorkoutPanel({ voice }) {
 
       {state.plan ? (
         <p className="text-sm">
-          <span className="font-semibold">{state.plan.name}</span> · serie{' '}
+          <span className="font-semibold">{exerciseNameLabel(state.plan.name)}</span> · serie{' '}
           {state.plan.done}/{state.plan.total} — di&apos; <em>fine serie</em>
         </p>
       ) : null}

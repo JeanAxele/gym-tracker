@@ -15,19 +15,19 @@ import { z } from 'zod';
 
 // Regola riutilizzabile per il campo email:
 //   .string()            -> deve essere una stringa
-//   .min(1, ...)         -> non puo' essere vuota (altrimenti "Email is required")
+//   .min(1, ...)         -> non puo' essere vuota (altrimenti "L’email è obbligatoria")
 //   .email(...)          -> deve avere il formato di una email valida (es. a@b.com)
 // Se una di queste fallisce, Zod restituisce il messaggio associato.
 const email = z
   .string()
-  .min(1, 'Email is required')
-  .email('Enter a valid email address');
+  .min(1, 'L’email è obbligatoria')
+  .email('Inserisci un’email valida');
 
 // Schema usato dal LOGIN: qui la password deve solo essere non vuota
 // (la "vera" verifica avviene nel backend confrontando l'hash).
 export const loginSchema = z.object({
   email,
-  password: z.string().min(1, 'Password is required'),
+  password: z.string().min(1, 'La password è obbligatoria'),
 });
 
 // Schema usato dalla REGISTRAZIONE: qui sta la logica di "password corretta".
@@ -40,19 +40,19 @@ export const registerSchema = z
     //   .max(128, ...) -> tetto massimo, per evitare input assurdi
     password: z
       .string()
-      .min(8, 'Password must be at least 8 characters')
-      .max(128, 'Password is too long'),
+      .min(8, 'La password deve avere almeno 8 caratteri')
+      .max(128, 'La password è troppo lunga'),
     // Campo "conferma password": deve solo esistere a livello di singolo campo.
     // Il confronto vero e proprio con `password` lo facciamo nel .refine() sotto.
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
+    confirmPassword: z.string().min(1, 'Conferma la password'),
   })
   // .refine() = regola "trasversale" che vede TUTTO l'oggetto insieme.
   // Qui controlliamo che password e confirmPassword coincidano.
   // Se NON coincidono:
-  //   - il messaggio "Passwords do not match" viene mostrato...
+  //   - il messaggio "Le password non coincidono" viene mostrato...
   //   - ...sotto il campo `confirmPassword` (grazie a `path: ['confirmPassword']`).
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
+    message: 'Le password non coincidono',
     path: ['confirmPassword'],
   });
 
@@ -75,17 +75,17 @@ export const sessionMetaSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, 'Workout name is required')
-    .max(120, 'Name must be 120 characters or fewer'),
-  date: z.string().min(1, 'Date is required'),
+    .min(1, 'Il nome dell’allenamento è obbligatorio')
+    .max(120, 'Il nome può avere al massimo 120 caratteri'),
+  date: z.string().min(1, 'La data è obbligatoria'),
 });
 
 export const templateNameSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, 'Template name is required')
-    .max(120, 'Name must be 120 characters or fewer'),
+    .min(1, 'Il nome della scheda è obbligatorio')
+    .max(120, 'Il nome può avere al massimo 120 caratteri'),
 });
 
 export const templateExerciseSchema = z
@@ -98,9 +98,9 @@ export const templateExerciseSchema = z
     target_sets: z.preprocess(
       blankToUndefined,
       z.coerce
-        .number({ invalid_type_error: 'Required' })
+        .number({ invalid_type_error: 'Obbligatorio' })
         .int()
-        .gt(0, 'Must be > 0')
+        .gt(0, 'Deve essere maggiore di 0')
     ),
     target_reps_min: optionalPositiveInt,
     target_reps_max: optionalPositiveInt,
@@ -111,9 +111,9 @@ export const templateExerciseSchema = z
   })
   .superRefine((value, ctx) => {
     const pairs = [
-      ['target_reps_min', 'target_reps_max', 'Reps'],
-      ['target_duration_seconds_min', 'target_duration_seconds_max', 'Duration'],
-      ['target_distance_meters_min', 'target_distance_meters_max', 'Distance'],
+      ['target_reps_min', 'target_reps_max', 'Rip.'],
+      ['target_duration_seconds_min', 'target_duration_seconds_max', 'Durata'],
+      ['target_distance_meters_min', 'target_distance_meters_max', 'Distanza'],
     ];
     for (const [minKey, maxKey, label] of pairs) {
       const min = value[minKey];
@@ -122,13 +122,13 @@ export const templateExerciseSchema = z
       if (min == null || max == null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: `${label} min and max must both be set`,
+          message: `${label}: servono minimo e massimo`,
           path: [min == null ? minKey : maxKey],
         });
       } else if (min > max) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'Min must be ≤ max',
+          message: 'Il minimo non può superare il massimo',
           path: [minKey],
         });
       }
@@ -136,17 +136,17 @@ export const templateExerciseSchema = z
   });
 
 export const templateSchema = templateNameSchema.extend({
-  exercises: z.array(templateExerciseSchema).min(1, 'Add at least one exercise'),
+  exercises: z.array(templateExerciseSchema).min(1, 'Aggiungi almeno un esercizio'),
 });
 
 export const personalExerciseSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, 'Name is required')
-    .max(120, 'Name must be 120 characters or fewer'),
+    .min(1, 'Il nome è obbligatorio')
+    .max(120, 'Il nome può avere al massimo 120 caratteri'),
   primary_tracking_type: z.enum(['reps', 'duration', 'distance'], {
-    required_error: 'Choose how this exercise is tracked',
+    required_error: 'Scegli come misurare l’esercizio',
   }),
   secondary_tracking_types: z
     .array(z.enum(['reps', 'duration', 'distance']))

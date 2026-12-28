@@ -58,7 +58,7 @@ export default function RegisterForm() {
     } catch (err) {
       // Qui finiscono gli errori lato server (es. "Email already registered"
       // con status 409): li mostriamo nel banner rosso in cima al form.
-      setServerError(err?.message || 'Unable to create your account. Please try again.');
+      setServerError(err?.message || 'Non è stato possibile creare l’account. Riprova.');
     }
   };
 
@@ -83,10 +83,10 @@ export default function RegisterForm() {
         type="email"
         inputMode="email"
         autoComplete="email"
-        placeholder="you@example.com"
+        placeholder="nome@esempio.it"
         leftIcon={<Mail className="h-4 w-4" />}
         // errors.email?.message: se Zod ha bocciato l'email, qui appare il
-        // messaggio (es. "Enter a valid email address") sotto al campo.
+        // messaggio (es. "Inserisci un’email valida") sotto al campo.
         error={errors.email?.message}
         // {...register('email')}: "aggancia" questo input al campo `email` del
         // form (gestisce value, onChange, onBlur, ref) senza scriverli a mano.
@@ -97,15 +97,15 @@ export default function RegisterForm() {
         label="Password"
         type={showPassword ? 'text' : 'password'}
         autoComplete="new-password"
-        placeholder="At least 8 characters"
-        hint={!errors.password ? 'Use at least 8 characters.' : undefined}
+        placeholder="Almeno 8 caratteri"
+        hint={!errors.password ? 'Usa almeno 8 caratteri.' : undefined}
         leftIcon={<Lock className="h-4 w-4" />}
         error={errors.password?.message}
         rightSlot={
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? 'Nascondi password' : 'Mostra password'}
             className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -115,17 +115,17 @@ export default function RegisterForm() {
       />
 
       <AppInput
-        label="Confirm password"
+        label="Conferma password"
         type={showPassword ? 'text' : 'password'}
         autoComplete="new-password"
-        placeholder="Re-enter your password"
+        placeholder="Ripeti la password"
         leftIcon={<Lock className="h-4 w-4" />}
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
 
       <AppButton type="submit" block size="lg" loading={isSubmitting} className="mt-2">
-        {isSubmitting ? 'Creating account…' : 'Create account'}
+        {isSubmitting ? 'Creazione account…' : 'Crea account'}
       </AppButton>
     </form>
   );

@@ -45,6 +45,8 @@ and the HTML report goes to `playwright-report/`.
 | `typed-input.spec.ts`     | Values typed key by key (km, min/sec), emptied weight, impossible values                  |
 | `history.spec.ts`         | Last session, volume and records, online and offline                                       |
 | `planned-sets.spec.ts`    | One-tap planned sets, and touching a field never logs one                                  |
+| `reorder.spec.ts`         | Moving exercises, offline too, with sets kept in place                                     |
+| `rounds.spec.ts`          | Round timer for boxing and stretching, finishing with nothing logged                       |
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
 

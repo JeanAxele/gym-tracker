@@ -26,7 +26,7 @@ export default function SaveAsTemplateDialog({
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Template name is required');
+      setError('Il nome della scheda è obbligatorio');
       return;
     }
     setSaving(true);
@@ -35,19 +35,19 @@ export default function SaveAsTemplateDialog({
       const template = await saveWorkoutAsTemplate(workoutId, trimmed);
       onSaved?.(template);
     } catch (err) {
-      setError(err?.message || 'Could not save as a template.');
+      setError(err?.message || 'Non è stato possibile creare la scheda.');
       setSaving(false);
     }
   };
 
   return (
-    <Modal open={open} title="Save as My Template" onClose={saving ? undefined : onClose}>
+    <Modal open={open} title="Salva come scheda" onClose={saving ? undefined : onClose}>
       <div className="flex flex-col gap-4 p-4">
         <p className="text-sm text-muted-foreground">
-          Uses recorded sets only. Duplicate names are rejected.
+          Usa solo le serie registrate. Il nome non deve esistere già.
         </p>
         <AppInput
-          label="Template name"
+          label="Nome della scheda"
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="off"
@@ -63,10 +63,10 @@ export default function SaveAsTemplateDialog({
         )}
         <div className="flex flex-col gap-3">
           <AppButton block loading={saving} onClick={handleSave}>
-            {saving ? 'Saving…' : 'Save template'}
+            {saving ? 'Salvataggio…' : 'Salva scheda'}
           </AppButton>
           <AppButton variant="ghost" block disabled={saving} onClick={onClose}>
-            Cancel
+            Annulla
           </AppButton>
         </div>
       </div>

@@ -39,6 +39,18 @@ export function deleteWorkoutExercise(id, exerciseId) {
   });
 }
 
+export function reorderWorkoutExercises(id, exerciseIds) {
+  return editLocalWorkout(id, (_, workout) => {
+    const position = (item) => {
+      const index = exerciseIds.indexOf(item.id);
+      return index < 0 ? exerciseIds.length : index; // unknown ones stay last
+    };
+    workout.exercises = [...workout.exercises]
+      .sort((a, b) => position(a) - position(b))
+      .map((item, index) => ({ ...item, order_index: index }));
+  });
+}
+
 export async function saveWorkoutAsTemplate(id, name) {
   return client.post('/workouts/' + await remoteWorkoutId(id) + '/save-as-template', name ? { name } : undefined);
 }

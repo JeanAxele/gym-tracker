@@ -2,33 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getRestSeconds, loadRunning, saveRunning, secondsLeft, setRestSeconds,
 } from '@/lib/restTimer.js';
+import { beep, unlockAudio } from '@/lib/sound.js';
 
 // Not worth an alert when the phone was asleep long past the end.
 const LATE_MS = 10_000;
-
-let audio;
-function unlockAudio() {
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    void audio.resume?.();
-  } catch {
-    /* no sound: the bar and the vibration remain */
-  }
-}
-
-function alertUser() {
-  navigator.vibrate?.([300, 120, 300]);
-  if (audio?.state !== 'running') return;
-  for (const offset of [0, 0.25]) {
-    const tone = audio.createOscillator();
-    const gain = audio.createGain();
-    tone.frequency.value = 880;
-    gain.gain.value = 0.2;
-    tone.connect(gain).connect(audio.destination);
-    tone.start(audio.currentTime + offset);
-    tone.stop(audio.currentTime + offset + 0.15);
-  }
-}
 
 export default function useRestTimer(workoutId) {
   const [length, setLength] = useState(getRestSeconds);
@@ -65,7 +42,7 @@ export default function useRestTimer(workoutId) {
       if (remaining > 0 || alerted.current) return;
       alerted.current = true;
       saveRunning(workoutId, null);
-      if (Date.now() - endAt < LATE_MS) alertUser();
+      if (Date.now() - endAt < LATE_MS) beep(2);
     };
     tick();
     const timer = window.setInterval(tick, 250);

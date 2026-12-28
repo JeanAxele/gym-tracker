@@ -67,7 +67,7 @@ export default function SetRow({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button
           type="button"
-          aria-label={`Set ${index + 1} done`}
+          aria-label={`Serie ${index + 1} fatta`}
           aria-pressed={recorded}
           disabled={!recorded && (Boolean(error) || !hasPrimaryValue(row, tracking.primary))}
           onClick={() => !recorded && onConfirm?.()}
@@ -84,10 +84,10 @@ export default function SetRow({
 
         {showsField(tracking, 'reps') && (
           <NumberField
-            label={`Set ${index + 1} reps`}
+            label={`Serie ${index + 1} ripetizioni`}
             value={row.reps}
             min="1"
-            placeholder="Reps"
+            placeholder="Rip."
             onChange={(reps) => onChange({ reps })}
             onCommit={onCommit}
           />
@@ -96,7 +96,7 @@ export default function SetRow({
         {showsField(tracking, 'duration') && (
           <div className="flex min-w-[9rem] flex-1 items-center gap-1">
             <NumberField
-              label={`Set ${index + 1} minutes`}
+              label={`Serie ${index + 1} minuti`}
               value={duration.minutes}
               min="0"
               placeholder="min"
@@ -107,7 +107,7 @@ export default function SetRow({
               }}
             />
             <NumberField
-              label={`Set ${index + 1} seconds`}
+              label={`Serie ${index + 1} secondi`}
               value={duration.seconds}
               min="0"
               placeholder="sec"
@@ -122,7 +122,7 @@ export default function SetRow({
 
         {showsField(tracking, 'distance') && (
           <NumberField
-            label={`Set ${index + 1} distance (km)`}
+            label={`Serie ${index + 1} distanza (km)`}
             value={km.value}
             min="0"
             step="0.01"
@@ -136,8 +136,8 @@ export default function SetRow({
           />
         )}
 
-        <NumberField
-          label={`Set ${index + 1} weight (kg)`}
+        {showsField(tracking, 'weight_kg') && <NumberField
+          label={`Serie ${index + 1} peso (kg)`}
           value={row.weight_kg}
           min="0"
           step="0.5"
@@ -145,13 +145,13 @@ export default function SetRow({
           placeholder="kg"
           onChange={(weight_kg) => onChange({ weight_kg })}
           onCommit={onCommit}
-        />
+        />}
 
         <button
           type="button"
           onClick={onRemove}
           disabled={!canRemove || busy}
-          aria-label={`Remove set ${index + 1}`}
+          aria-label={`Elimina serie ${index + 1}`}
           className="inline-flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-destructive disabled:pointer-events-none disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -159,7 +159,7 @@ export default function SetRow({
       </div>
       {error && (
         <p role="alert" className="pl-7 text-xs font-medium text-destructive">
-          {error} Not saved.
+          {error} Non salvata.
         </p>
       )}
     </div>

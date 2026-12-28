@@ -175,7 +175,7 @@ describe('formatting and last-weight', () => {
         planned_reps_min: 8,
         planned_reps_max: 10,
       })
-    ).toBe('3 sets · 8 reps–10 reps');
+    ).toBe('3 serie · 8–10 rip.');
     expect(lastWeightMap([{ exercise_id: 1, weight_kg: 0 }])).toEqual({ 1: 0 });
   });
 
@@ -187,14 +187,14 @@ describe('formatting and last-weight', () => {
       duration_seconds: null,
       distance_meters: null,
     };
-    expect(formatSetLine(set38)).toBe('200 reps · 96 kg');
+    expect(formatSetLine(set38)).toBe('200 rip. · 96 kg');
     const row = recordedRowFromSet(set38);
     expect(row.set_id).toBe(38);
     expect(row.duration_seconds).toBe('');
   });
 
   it('null-safes archived exercise labels', () => {
-    expect(exerciseDisplayName(null)).toBe('Unknown exercise');
+    expect(exerciseDisplayName(null)).toBe('Esercizio sconosciuto');
     expect(isArchivedExercise({ is_active: false })).toBe(true);
     expect(isArchivedExercise({ is_active: true })).toBe(false);
   });

@@ -64,43 +64,43 @@ export default function TemplateEditorPage() {
         <button
           type="button"
           onClick={handleCancel}
-          aria-label="Back"
+          aria-label="Indietro"
           className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
         <h1 className="text-2xl font-bold tracking-tight">
-          {isEdit ? 'Edit template' : 'New template'}
+          {isEdit ? 'Modifica scheda' : 'Nuova scheda'}
         </h1>
       </header>
 
       {isEdit && loading ? (
-        <StatusView icon={Loader2} spinIcon title="Loading template…" />
+        <StatusView icon={Loader2} spinIcon title="Carico la scheda…" />
       ) : isEdit && error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Couldn't load template"
+          title="Scheda non caricata"
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Try again
+            Riprova
           </AppButton>
         </StatusView>
       ) : isEdit && template?.is_global ? (
         <StatusView
-          title="Global templates are read-only"
-          description="Personalize this template to create an editable copy."
+          title="Le schede predefinite non si modificano"
+          description="Personalizzala per crearne una copia modificabile."
         >
-          <AppButton onClick={() => navigate(`/templates/${id}`)}>Back</AppButton>
+          <AppButton onClick={() => navigate(`/templates/${id}`)}>Indietro</AppButton>
         </StatusView>
       ) : defaultValues ? (
         <TemplateForm
           defaultValues={defaultValues}
           onSubmit={handleSubmit}
           onCancel={handleCancel}
-          submitLabel={isEdit ? 'Save changes' : 'Create template'}
+          submitLabel={isEdit ? 'Salva modifiche' : 'Crea scheda'}
         />
       ) : null}
     </PageContainer>

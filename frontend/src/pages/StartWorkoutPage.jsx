@@ -20,7 +20,7 @@ export default function StartWorkoutPage() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(sessionMetaSchema),
-    defaultValues: { name: 'Workout', date: toDateInputValue() },
+    defaultValues: { name: 'Allenamento', date: toDateInputValue() },
   });
 
   const submit = async (values) => {
@@ -32,7 +32,7 @@ export default function StartWorkoutPage() {
       });
       navigate(`/workouts/${created.id}/edit`, { replace: true });
     } catch (err) {
-      setServerError(err?.message || 'Could not start the workout.');
+      setServerError(err?.message || 'Non è stato possibile iniziare l’allenamento.');
     }
   };
 
@@ -42,12 +42,12 @@ export default function StartWorkoutPage() {
         <button
           type="button"
           onClick={() => navigate('/home')}
-          aria-label="Back"
+          aria-label="Indietro"
           className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
-        <h1 className="text-2xl font-bold tracking-tight">New workout</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Nuovo allenamento</h1>
       </header>
 
       <form onSubmit={handleSubmit(submit)} className="flex flex-col gap-6">
@@ -62,23 +62,23 @@ export default function StartWorkoutPage() {
         )}
 
         <AppInput
-          label="Workout name"
+          label="Nome allenamento"
           autoComplete="off"
           error={errors.name?.message}
           {...register('name')}
         />
         <AppInput
-          label="Date"
+          label="Data"
           type="date"
           error={errors.date?.message}
           {...register('date')}
         />
 
         <AppButton type="submit" block size="lg" loading={isSubmitting}>
-          {isSubmitting ? 'Starting…' : 'Start workout'}
+          {isSubmitting ? 'Avvio…' : 'Inizia allenamento'}
         </AppButton>
         <AppButton type="button" variant="ghost" block onClick={() => navigate('/home')}>
-          Cancel
+          Annulla
         </AppButton>
       </form>
     </PageContainer>

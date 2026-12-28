@@ -113,7 +113,7 @@ describe('voice session', () => {
 
     await ctx.session.handleTranscript('fine serie');
     await ctx.session.handleTranscript('fine serie');
-    expect(ctx.spoken.at(-1)).toBe('Serie 3 di 3 registrata. Bench Press completato.');
+    expect(ctx.spoken.at(-1)).toBe('Serie 3 di 3 registrata. Panca piana: serie finite.');
     expect(ctx.session.snapshot().plan).toBeNull();
     expect(ctx.api.interpret).toHaveBeenCalledTimes(1);
   });
@@ -204,7 +204,7 @@ describe('voice session', () => {
       ],
     });
     await ctx.session.handleTranscript('panca 10 a 60');
-    expect(ctx.spoken.at(-1)).toBe('Quale? 1: Bench Press. 2: Incline Bench Press.');
+    expect(ctx.spoken.at(-1)).toBe('Quale? 1: Panca piana. 2: Incline Bench Press.');
     await ctx.session.handleTranscript('il secondo');
     expect(ctx.api.interpret.mock.calls[1][0].text).toBe('panca 10 a 60 (Incline Bench Press)');
     expect(ctx.executed).toHaveLength(1);

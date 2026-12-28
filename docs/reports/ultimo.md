@@ -1,48 +1,30 @@
 # Ultimo riepilogo
 
-**Data:** 28 dicembre 2026, turno di notte
-**Branch:** `feat/night-tests` (parte da `feat/autopilot`, ora in `main`, `main` invariato)
-**Compito:** testare l'app come in palestra, correggere i bug, registrare i video dei test
+**Data:** 28 dicembre 2026
+**Branch:** `feat/italiano-ordine-timer-round`
+**Compito:** app in italiano, ordine degli esercizi, avviso finale, stretching e boxe
 
-## Bug corretti
+## Modifiche
 
-| Problema | Ora |
-|---|---|
-| Digitando `1.05` km veniva salvato 15 km; `605` secondi diventavano 1 min 5 s | Resta quello che scrivi |
-| Un peso cancellato tornava dopo la riapertura | Resta vuoto |
-| Un peso o un nome impossibile bloccava la sincronizzazione di tutto l'allenamento | Avviso sotto la serie, il resto si salva |
-| Rinominare e poi tornare al nome precedente non veniva salvato | Salvato, anche mentre scrivi |
-| L'ultimo peso usato appariva solo riaprendo l'allenamento | Appare appena aggiungi l'esercizio |
-| Con una rete debole l'avviso "Offline setup" restava fisso | Riprova da solo ogni 15 secondi |
-| Con un nome lungo il pulsante "New" usciva dallo schermo | Resta visibile |
-| In una scheda bastava toccare un campo e uscirne per registrare una serie mai fatta | Conta solo se la confermi o la modifichi |
-| La voce non capiva "10 ripetizioni di panca a 60 chili", "plank un minuto e mezzo", "5 chilometri" | Le capisce |
+- **Italiano:** testi, errori, nomi degli esercizi predefiniti e risposte vocali. Database e API restano in inglese: la traduzione avviene solo sullo schermo, in `frontend/src/lib/exerciseNames.js` e `serverMessages.js`. La ricerca trova sia "panca" sia "bench".
+- **Riordina:** frecce su e giu, anche offline. Ogni serie resta con il suo esercizio.
+- **Avviso finale:** chiudendo, l'app dice se restano serie previste senza spunta o se non hai registrato niente.
+- **Boxe e stretching:** 12 esercizi a tempo, senza campo peso.
+- **Timer a round:** round, durata e pausa a scelta. Ogni round finito diventa una serie. Tiene acceso lo schermo e avvisa 10 secondi prima della fine dei round da almeno un minuto.
+- **Voce:** capisce anche "sacco 3 round da 3 minuti".
+- **Bug evitato:** dopo un riordino il server rispondeva con l'ordine vecchio, e la modifica successiva sarebbe andata in conflitto.
 
-"4 per 8" senza altre parole resta ambiguo di proposito: l'app non registra una serie a caso.
+## Database
 
-## Funzione nuova: timer di recupero
-
-Parte da solo quando finisci una serie, a mano o con "fine serie". Durata predefinita 1:30, modificabile o disattivabile nell'editor. Alla fine vibra, suona e lo mostra. Funziona offline e dopo la riapertura. Limite: a schermo spento il telefono può ritardare o saltare l'avviso.
-
-## Funzione nuova: storico utile
-
-"Ultima volta" sotto ogni esercizio, serie e volume in Home e nel dettaglio, etichetta "New record" quando superi tutti gli allenamenti precedenti. Tutto calcolato sul telefono, quindi anche offline. Offline ora viene proposto anche l'ultimo peso. Le serie di riscaldamento non contano.
-
-## Funzione nuova: serie confermate con un tocco
-
-Il numero della serie è un pulsante: un tocco la registra così com'è e avvia il recupero. La spunta verde distingue le serie fatte da quelle solo previste.
+Migrazione `a7c1d52e9b34`: aggiunge solo i 12 esercizi. Serve perche la pubblicazione esegue le migrazioni ma non il seed. Provata su un database vecchio, avanti e indietro.
 
 ## Verifiche
 
-- Backend, frontend e build: passati.
-- Test E2E: 35 su 35 su una copia locale (prima erano 20). Microfono e voce sono simulati.
-- Non provati: il sito vero, il Galaxy S21 vero, la voce vera.
+- Backend, frontend e build: passati. Test E2E: 38 su 38 in locale.
+- Da provare su un telefono vero: suoni, vibrazione e schermo acceso durante i round.
 
-## Da controllare
+## Idee ancora aperte
 
-I dati già salvati non si correggono da soli: controllare le corse con km decimali e le durate inserite solo in secondi.
-
-## Idee emerse dai test
-
-1. Cambiare l'ordine degli esercizi durante l'allenamento.
-2. Testi dell'app in italiano, come la voce.
+1. Grafici dei progressi e riepilogo della settimana.
+2. Durata del recupero diversa per ogni esercizio.
+3. Avvio del timer a round con la voce.

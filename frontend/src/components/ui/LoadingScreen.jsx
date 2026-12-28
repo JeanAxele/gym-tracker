@@ -5,7 +5,7 @@ import { Dumbbell, Loader2 } from 'lucide-react';
  * Shown while the auth state hydrates (e.g. validating a persisted token),
  * so we never flash protected content or the login page incorrectly.
  */
-export default function LoadingScreen({ label = 'Loading…' }) {
+export default function LoadingScreen({ label = 'Caricamento…' }) {
   return (
     <div
       className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background px-6"

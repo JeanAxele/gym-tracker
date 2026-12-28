@@ -88,28 +88,28 @@ export default function SyncStatus() {
   return (
     <aside className="mx-auto w-full max-w-md space-y-2 px-4 py-2 text-sm">
       <p role="status">
-        {!online ? 'Offline. Workout changes are saved on this device.' :
-          expired ? 'Sign in again to sync your saved changes.' :
-          pending.length ? `${pending.length} workout(s) awaiting sync.` :
-          setup === 'loading' ? 'Downloading workout history for offline use…' :
-          'Offline setup is waiting for the server.'}
+        {!online ? 'Sei offline. Salvo tutto sul telefono.' :
+          expired ? 'Accedi di nuovo per sincronizzare le modifiche salvate.' :
+          pending.length ? `${pending.length === 1 ? '1 allenamento' : `${pending.length} allenamenti`} da sincronizzare.` :
+          setup === 'loading' ? 'Scarico lo storico per usarlo offline…' :
+          'Server non raggiungibile: riprovo da solo.'}
       </p>
-      {expired && <button type="button" className="underline" onClick={logout}>Sign in again</button>}
+      {expired && <button type="button" className="underline" onClick={logout}>Accedi di nuovo</button>}
       {blocked.map((row) => (
         <div key={row.id} className="space-y-2 rounded-md border border-border p-2">
-          <p>{row.workout?.name ?? 'Workout deletion'} · {row.problem.message}</p>
+          <p>{row.workout?.name ?? 'Eliminazione allenamento'} · {row.problem.message}</p>
           <div className="flex flex-wrap gap-3">
-            {row.workout && <Link className="underline" to={`/workouts/${row.id}/edit`}>Open local workout</Link>}
+            {row.workout && <Link className="underline" to={`/workouts/${row.id}/edit`}>Apri l’allenamento sul telefono</Link>}
             {row.problem.status === 422 ? (
-              <button type="button" className="underline" onClick={() => act(() => retryRejectedWorkout(row.id))}>Retry corrected workout</button>
+              <button type="button" className="underline" onClick={() => act(() => retryRejectedWorkout(row.id))}>Riprova dopo la correzione</button>
             ) : (
               <>
-                {row.workout && <button type="button" className="underline" onClick={() => act(() => resolveWorkoutConflict(row.id, true))}>Sync as a separate workout</button>}
+                {row.workout && <button type="button" className="underline" onClick={() => act(() => resolveWorkoutConflict(row.id, true))}>Salva come allenamento separato</button>}
                 <button type="button" className="underline" onClick={() => {
-                  if (window.confirm('Discard pending changes and keep the server version?')) {
+                  if (window.confirm('Scartare le modifiche in attesa e tenere la versione del server?')) {
                     void act(() => resolveWorkoutConflict(row.id, false));
                   }
-                }}>Keep server version</button>
+                }}>Tieni la versione del server</button>
               </>
             )}
           </div>

@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils.js';
  * The accessible label announces the *next* action for screen-reader users.
  */
 const NEXT_LABEL = {
-  light: 'Switch to dark theme',
-  dark: 'Switch to system theme',
-  system: 'Switch to light theme',
+  light: 'Passa al tema scuro',
+  dark: 'Usa il tema del telefono',
+  system: 'Passa al tema chiaro',
 };
 
 export default function ThemeToggle({ className }) {

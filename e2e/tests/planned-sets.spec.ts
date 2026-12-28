@@ -3,25 +3,25 @@ import { test, expect, snap } from '../fixtures';
 import { addExercise, fillSet, startWorkout, waitForSyncIdle } from '../helpers/app';
 import { testName } from '../helpers/env';
 
-const done = (page: Page, set: number) => page.getByRole('button', { name: `Set ${set} done`, exact: true });
+const done = (page: Page, set: number) => page.getByRole('button', { name: `Serie ${set} fatta`, exact: true });
 
 /** A workout started from a template with three planned sets of 8 at 40 kg. */
 async function startFromTemplate(page: Page, name: string) {
   await waitForSyncIdle(page);
   await startWorkout(page, testName('Plan source'));
-  await addExercise(page, 'Overhead Press');
+  await addExercise(page, 'Lento avanti');
   for (const set of [1, 2, 3]) {
-    if (set > 1) await page.getByRole('button', { name: 'Add set' }).tap();
+    if (set > 1) await page.getByRole('button', { name: 'Aggiungi serie' }).tap();
     await fillSet(page, set, { reps: 8, weight: 40 });
   }
   await waitForSyncIdle(page);
-  await page.getByRole('button', { name: 'Save as My Template' }).tap();
-  await page.getByLabel('Template name').fill(name);
-  await page.getByRole('button', { name: 'Save template' }).tap();
+  await page.getByRole('button', { name: 'Salva come scheda' }).tap();
+  await page.getByLabel('Nome della scheda').fill(name);
+  await page.getByRole('button', { name: 'Salva scheda' }).tap();
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  await page.getByRole('button', { name: 'Start' }).tap();
-  await expect(page.getByLabel('Set 3 reps')).toHaveValue('8');
-  await expect(page.getByLabel('Set 1 weight (kg)')).toHaveValue('40');
+  await page.getByRole('button', { name: 'Inizia' }).tap();
+  await expect(page.getByLabel('Serie 3 ripetizioni')).toHaveValue('8');
+  await expect(page.getByLabel('Serie 1 peso (kg)')).toHaveValue('40');
 }
 
 test('a planned set is logged with one tap, never by just touching a field', async ({ app: page, api }, testInfo) => {
@@ -31,8 +31,8 @@ test('a planned set is logged with one tap, never by just touching a field', asy
   await waitForSyncIdle(page);
 
   // Looking is not doing.
-  await page.getByLabel('Set 1 reps').tap();
-  await page.getByLabel('Set 1 reps').blur();
+  await page.getByLabel('Serie 1 ripetizioni').tap();
+  await page.getByLabel('Serie 1 ripetizioni').blur();
   await page.waitForTimeout(1500);
   await waitForSyncIdle(page);
   expect(await sets()).toEqual([]);
@@ -47,19 +47,25 @@ test('a planned set is logged with one tap, never by just touching a field', asy
   await snap(page, testInfo, 'one-tap-set');
 
   // Typing still logs by itself; the untouched third set is not saved.
-  await page.getByLabel('Set 2 reps').fill('7');
-  await page.getByLabel('Set 2 reps').blur();
+  await page.getByLabel('Serie 2 ripetizioni').fill('7');
+  await page.getByLabel('Serie 2 ripetizioni').blur();
   await expect(done(page, 2)).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Finish Workout' }).tap();
-  await expect(page.getByText('Completed')).toBeVisible();
+  await page.getByRole('button', { name: 'Fine allenamento' }).tap();
+  // The forgotten set is pointed out, and going back changes nothing.
+  await expect(page.getByText('Resta 1 serie prevista senza spunta')).toBeVisible();
+  await page.getByRole('button', { name: 'Torna all’allenamento' }).tap();
+  await expect(done(page, 3)).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Fine allenamento' }).tap();
+  await page.getByRole('button', { name: 'Chiudi lo stesso' }).tap();
+  await expect(page.getByText('Concluso')).toBeVisible();
   await expect.poll(sets).toEqual([[8, 40], [7, 40]]);
 });
 
 test('an empty set cannot be confirmed', async ({ app: page }) => {
   await waitForSyncIdle(page);
   await startWorkout(page, testName('Empty'));
-  await addExercise(page, 'Bench Press');
+  await addExercise(page, 'Panca piana');
   await expect(done(page, 1)).toBeDisabled();
-  await page.getByLabel('Set 1 reps').fill('10');
+  await page.getByLabel('Serie 1 ripetizioni').fill('10');
   await expect(done(page, 1)).toHaveAttribute('aria-pressed', 'true');
 });

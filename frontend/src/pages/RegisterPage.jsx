@@ -9,16 +9,16 @@ export default function RegisterPage() {
     <main className="flex min-h-dvh flex-col justify-center px-4 py-10 pt-safe">
       <div className="mx-auto w-full max-w-sm">
         <AuthCard
-          title="Create your account"
-          subtitle="Start logging your training today"
+          title="Crea il tuo account"
+          subtitle="Inizia oggi a registrare gli allenamenti"
           footer={
             <>
-              Already have an account?{' '}
+              Hai già un account?{' '}
               <Link
                 to="/login"
                 className="font-semibold text-primary underline-offset-4 hover:underline"
               >
-                Sign in
+                Accedi
               </Link>
             </>
           }

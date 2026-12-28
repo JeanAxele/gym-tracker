@@ -1,6 +1,7 @@
 // ExerciseFieldCard - one Session exercise with recorded Sets + client drafts.
 
-import { Mic, Plus, X } from 'lucide-react';
+import { muscleGroupLabel } from '@/lib/exerciseNames.js';
+import { ArrowDown, ArrowUp, Mic, Plus, Timer, X } from 'lucide-react';
 import AppButton from '@/components/ui/AppButton.jsx';
 import SetRow from './SetRow.jsx';
 import { formatDate } from '@/utils/format.js';
@@ -25,26 +26,51 @@ export default function ExerciseFieldCard({
   onAddRow,
   onRemoveExercise,
   onAskAssistant,
+  onMove,
+  isFirst,
+  isLast,
+  onOpenRounds,
   busy = false,
 }) {
   const tracking = trackingOf(exercise);
   const hint = plannedHint || formatPlannedHint({ ...exercise });
 
+  if (onMove) {
+    const arrow = (step, Icon, label, disabled) => (
+      <button
+        type="button"
+        onClick={() => onMove(step)}
+        disabled={busy || disabled}
+        aria-label={`Sposta ${label} ${exerciseDisplayName(exercise)}`}
+        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-input text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </button>
+    );
+    return (
+      <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-2 shadow-sm">
+        <p className="min-w-0 flex-1 truncate font-semibold">{exerciseDisplayName(exercise)}</p>
+        {arrow(-1, ArrowUp, 'su', isFirst)}
+        {arrow(1, ArrowDown, 'giù', isLast)}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate font-semibold leading-tight">
+          <p className="break-words font-semibold leading-tight">
             {exerciseDisplayName(exercise)}
             {isArchivedExercise(exercise) && (
               <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Archived
+                Archiviato
               </span>
             )}
           </p>
           {exercise?.muscle_group && (
             <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-              {exercise.muscle_group}
+              {muscleGroupLabel(exercise.muscle_group)}
             </p>
           )}
           {hint && (
@@ -52,7 +78,7 @@ export default function ExerciseFieldCard({
           )}
           {lastTime && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Last time ({formatDate(lastTime.date)}): {lastTime.sets.map(formatShortSet).join(', ')}
+              Ultima volta ({formatDate(lastTime.date)}): {lastTime.sets.map(formatShortSet).join(', ')}
             </p>
           )}
         </div>
@@ -62,7 +88,7 @@ export default function ExerciseFieldCard({
               type="button"
               onClick={onAskAssistant}
               disabled={busy}
-              aria-label={`Voice command for ${exerciseDisplayName(exercise)}`}
+              aria-label={`Comando vocale per ${exerciseDisplayName(exercise)}`}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Mic className="h-4 w-4" aria-hidden="true" />
@@ -72,7 +98,7 @@ export default function ExerciseFieldCard({
             type="button"
             onClick={onRemoveExercise}
             disabled={busy}
-            aria-label={`Remove ${exerciseDisplayName(exercise)}`}
+            aria-label={`Togli ${exerciseDisplayName(exercise)}`}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -98,17 +124,18 @@ export default function ExerciseFieldCard({
         ))}
       </div>
 
-      <AppButton
-        type="button"
-        variant="ghost"
-        size="sm"
-        disabled={busy}
-        onClick={onAddRow}
-        className="self-start"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        Add set
-      </AppButton>
+      <div className="flex flex-wrap items-center gap-2">
+        <AppButton type="button" variant="ghost" size="sm" disabled={busy} onClick={onAddRow}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Aggiungi serie
+        </AppButton>
+        {onOpenRounds && tracking.primary === 'duration' && (
+          <AppButton type="button" variant="outline" size="sm" disabled={busy} onClick={onOpenRounds}>
+            <Timer className="h-4 w-4" aria-hidden="true" />
+            Timer a round
+          </AppButton>
+        )}
+      </div>
     </div>
   );
 }

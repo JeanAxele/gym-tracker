@@ -14,8 +14,8 @@ import { testName } from '../helpers/env';
 // Real gym-user session on a Galaxy S21: log, edit, delete, lose signal, log more, regain signal, finish.
 test('gym session: log sets, edit, delete, go offline, sync, finish', async ({ app: page, context, api }, testInfo) => {
   const name = testName('Push Day');
-  const bench = 'Bench Press';
-  const squat = 'Back Squat';
+  const bench = 'Panca piana';
+  const squat = 'Squat';
 
   await test.step('start a workout', async () => {
     await waitForSyncIdle(page); // offline data provisioned before we start
@@ -36,9 +36,9 @@ test('gym session: log sets, edit, delete, go offline, sync, finish', async ({ a
 
   await test.step('log three sets on bench press', async () => {
     await fillSet(page, 1, { reps: 10, weight: 60 }, benchCard);
-    await benchCard.getByRole('button', { name: 'Add set' }).tap();
+    await benchCard.getByRole('button', { name: 'Aggiungi serie' }).tap();
     await fillSet(page, 2, { reps: 8, weight: 60 }, benchCard);
-    await benchCard.getByRole('button', { name: 'Add set' }).tap();
+    await benchCard.getByRole('button', { name: 'Aggiungi serie' }).tap();
     await fillSet(page, 3, { reps: 6, weight: 60 }, benchCard);
     await fillSet(page, 1, { reps: 5, weight: 40 }, squatCard);
     await snap(page, testInfo, '03-sets-logged');
@@ -47,29 +47,29 @@ test('gym session: log sets, edit, delete, go offline, sync, finish', async ({ a
   await test.step('edit a weight (survives a reload)', async () => {
     await fillSet(page, 1, { reps: 10, weight: 65 }, benchCard);
     await page.reload();
-    await expect(exerciseCard(page, bench).getByLabel('Set 1 weight (kg)')).toHaveValue('65');
+    await expect(exerciseCard(page, bench).getByLabel('Serie 1 peso (kg)')).toHaveValue('65');
     await snap(page, testInfo, '04-weight-edited');
   });
 
   await test.step('delete a set', async () => {
     const card = exerciseCard(page, bench);
-    await expect(card.getByLabel('Set 3 reps')).toBeVisible();
-    await card.getByRole('button', { name: 'Remove set 3' }).tap();
-    await expect(card.getByLabel('Set 3 reps')).toHaveCount(0);
-    await expect(card.getByLabel('Set 2 reps')).toBeVisible();
+    await expect(card.getByLabel('Serie 3 ripetizioni')).toBeVisible();
+    await card.getByRole('button', { name: 'Elimina serie 3' }).tap();
+    await expect(card.getByLabel('Serie 3 ripetizioni')).toHaveCount(0);
+    await expect(card.getByLabel('Serie 2 ripetizioni')).toBeVisible();
     await snap(page, testInfo, '05-set-deleted');
   });
 
   await test.step('go offline and log two more sets', async () => {
     await waitForSyncIdle(page);
     await goOffline(context, page);
-    await expect(syncStatus(page)).toContainText('Offline');
+    await expect(syncStatus(page)).toContainText('offline');
     const card = exerciseCard(page, squat);
-    await card.getByRole('button', { name: 'Add set' }).tap();
+    await card.getByRole('button', { name: 'Aggiungi serie' }).tap();
     await fillSet(page, 2, { reps: 5, weight: 50 }, card);
-    await card.getByRole('button', { name: 'Add set' }).tap();
+    await card.getByRole('button', { name: 'Aggiungi serie' }).tap();
     await fillSet(page, 3, { reps: 5, weight: 55 }, card);
-    await expect(syncStatus(page)).toContainText('Offline');
+    await expect(syncStatus(page)).toContainText('offline');
     await snap(page, testInfo, '06-offline-sets');
   });
 
@@ -84,12 +84,12 @@ test('gym session: log sets, edit, delete, go offline, sync, finish', async ({ a
     const server = await api.findWorkout(name);
     const byName = (n: string) => server?.exercises?.find((e) => e.exercise.name === n);
 
-    const benchSets = byName(bench)?.sets ?? [];
+    const benchSets = byName('Bench Press')?.sets ?? [];
     expect(benchSets.map((s) => [s.reps, s.weight_kg])).toEqual([
       [10, 65],
       [8, 60],
     ]);
-    const squatSets = byName(squat)?.sets ?? [];
+    const squatSets = byName('Back Squat')?.sets ?? [];
     expect(squatSets.map((s) => [s.reps, s.weight_kg])).toEqual([
       [5, 40],
       [5, 50],
@@ -98,10 +98,10 @@ test('gym session: log sets, edit, delete, go offline, sync, finish', async ({ a
   });
 
   await test.step('finish the workout', async () => {
-    await page.getByRole('button', { name: 'Finish Workout' }).tap();
+    await page.getByRole('button', { name: 'Fine allenamento' }).tap();
     await expect(page).toHaveURL(/\/workouts\/-?\d+$/);
     await expect(page.getByRole('heading', { name })).toBeVisible();
-    await expect(page.getByText('Completed')).toBeVisible();
+    await expect(page.getByText('Concluso')).toBeVisible();
     await snap(page, testInfo, '08-finished');
 
     await waitForSyncIdle(page, 45_000);

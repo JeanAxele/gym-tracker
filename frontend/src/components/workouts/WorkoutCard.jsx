@@ -19,7 +19,7 @@ export default function WorkoutCard({ workout, details }) {
           <p className="truncate font-semibold leading-tight">{workout.name}</p>
           {workout.ended_at == null && (
             <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-              Active
+              In corso
             </span>
           )}
         </div>
@@ -29,7 +29,7 @@ export default function WorkoutCard({ workout, details }) {
         </p>
         {totals.sets > 0 && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {totals.sets} {totals.sets === 1 ? 'set' : 'sets'}
+            {totals.sets} serie
             {totals.volume > 0 && ` · ${formatVolume(totals.volume)}`}
           </p>
         )}

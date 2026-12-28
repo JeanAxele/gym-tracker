@@ -10,9 +10,9 @@ import AppInput from '@/components/ui/AppInput.jsx';
 import AppButton from '@/components/ui/AppButton.jsx';
 
 const LABELS = {
-  reps: 'Reps',
-  duration: 'Duration',
-  distance: 'Distance',
+  reps: 'Rip.',
+  duration: 'Durata',
+  distance: 'Distanza',
 };
 
 export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups = [] }) {
@@ -56,7 +56,7 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       });
       onCreated?.(created);
     } catch (err) {
-      setServerError(err?.message || 'Could not create the exercise.');
+      setServerError(err?.message || 'Non è stato possibile creare l’esercizio.');
     }
   };
 
@@ -73,15 +73,15 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       )}
 
       <AppInput
-        label="Name"
-        placeholder="e.g. Cable crunch"
+        label="Nome"
+        placeholder="es. Crunch ai cavi"
         autoComplete="off"
         error={errors.name?.message}
         {...register('name')}
       />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Primary tracking</legend>
+        <legend className="text-sm font-medium">Misura principale</legend>
         <div className="flex flex-wrap gap-2">
           {TRACKING_TYPES.map((type) => (
             <label
@@ -105,7 +105,7 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Optional extras</legend>
+        <legend className="text-sm font-medium">Misure aggiuntive</legend>
         <div className="flex flex-wrap gap-2">
           {TRACKING_TYPES.filter((type) => type !== primary).map((type) => (
             <label
@@ -124,8 +124,8 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
       </fieldset>
 
       <AppInput
-        label="Muscle group (optional)"
-        placeholder="Leave empty if unclassified"
+        label="Gruppo muscolare (facoltativo)"
+        placeholder="Lascia vuoto se non serve"
         autoComplete="off"
         list="muscle-group-suggestions"
         error={errors.muscle_group?.message}
@@ -139,10 +139,10 @@ export default function CreateExerciseForm({ onCreated, onCancel, muscleGroups =
 
       <div className="flex flex-col gap-3 pt-1">
         <AppButton type="submit" block loading={isSubmitting}>
-          {isSubmitting ? 'Creating…' : 'Create exercise'}
+          {isSubmitting ? 'Creazione…' : 'Crea esercizio'}
         </AppButton>
         <AppButton type="button" variant="ghost" block onClick={onCancel}>
-          Back to catalog
+          Torna al catalogo
         </AppButton>
       </div>
     </form>

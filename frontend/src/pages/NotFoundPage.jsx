@@ -11,13 +11,13 @@ export default function NotFoundPage() {
         <Compass className="h-8 w-8" aria-hidden="true" />
       </div>
       <div className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight">Page not found</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Pagina non trovata</h1>
         <p className="text-sm text-muted-foreground">
-          The page you're looking for doesn't exist.
+          La pagina che cerchi non esiste.
         </p>
       </div>
       <Link to="/home" className={buttonVariants({ size: 'lg' })}>
-        Back to home
+        Torna alla Home
       </Link>
     </main>
   );

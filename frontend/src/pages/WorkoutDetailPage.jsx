@@ -1,3 +1,4 @@
+import { muscleGroupLabel } from '@/lib/exerciseNames.js';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -42,13 +43,13 @@ function ExerciseSection({ workoutExercise, recordId }) {
           {exerciseDisplayName(exercise)}
           {isArchivedExercise(exercise) && (
             <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Archived
+              Archiviato
             </span>
           )}
         </p>
         {exercise?.muscle_group && (
           <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
-            {exercise.muscle_group}
+            {muscleGroupLabel(exercise.muscle_group)}
           </p>
         )}
         {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
@@ -62,10 +63,10 @@ function ExerciseSection({ workoutExercise, recordId }) {
               className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm"
             >
               <span className="font-medium text-muted-foreground">
-                Set {index + 1}
+                Serie {index + 1}
                 {set.id === recordId && (
                   <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                    New record
+                    Nuovo record
                   </span>
                 )}
               </span>
@@ -76,7 +77,7 @@ function ExerciseSection({ workoutExercise, recordId }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No sets logged yet.</p>
+        <p className="text-sm text-muted-foreground">Nessuna serie registrata.</p>
       )}
     </div>
   );
@@ -104,7 +105,7 @@ export default function WorkoutDetailPage() {
       await deleteWorkout(id);
       navigate('/home', { replace: true });
     } catch (err) {
-      setActionError(err?.message || 'Could not delete the workout.');
+      setActionError(err?.message || 'Non è stato possibile eliminare l’allenamento.');
       setDeleting(false);
     }
   };
@@ -116,7 +117,7 @@ export default function WorkoutDetailPage() {
       const updated = await completeWorkout(id);
       setData(updated);
     } catch (err) {
-      setActionError(err?.message || 'Could not finish the workout.');
+      setActionError(err?.message || 'Non è stato possibile chiudere l’allenamento.');
     } finally {
       setFinishing(false);
     }
@@ -135,7 +136,7 @@ export default function WorkoutDetailPage() {
         <button
           type="button"
           onClick={() => navigate('/home')}
-          aria-label="Back to home"
+          aria-label="Torna alla Home"
           className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -146,19 +147,19 @@ export default function WorkoutDetailPage() {
         <StatusView
           icon={Loader2}
           spinIcon
-          title="Loading workout…"
-          description="Fetching the session details."
+          title="Carico l’allenamento…"
+          description="Recupero i dettagli."
         />
       ) : error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Couldn't load workout"
+          title="Allenamento non caricato"
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Try again
+            Riprova
           </AppButton>
         </StatusView>
       ) : (
@@ -167,7 +168,7 @@ export default function WorkoutDetailPage() {
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 break-words text-2xl font-bold tracking-tight">{workout.name}</h1>
               <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {isActive ? 'Active' : 'Completed'}
+                {isActive ? 'In corso' : 'Concluso'}
               </span>
             </div>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -176,9 +177,9 @@ export default function WorkoutDetailPage() {
             </p>
             {totals.sets > 0 && (
               <p className="text-sm text-muted-foreground">
-                {totals.exercises} {totals.exercises === 1 ? 'exercise' : 'exercises'} · {totals.sets}{' '}
-                {totals.sets === 1 ? 'set' : 'sets'}
-                {totals.volume > 0 && ` · ${formatVolume(totals.volume)} lifted`}
+                {totals.exercises} {totals.exercises === 1 ? 'esercizio' : 'esercizi'} · {totals.sets}{' '}
+                serie
+                {totals.volume > 0 && ` · ${formatVolume(totals.volume)} sollevati`}
               </p>
             )}
           </div>
@@ -190,7 +191,7 @@ export default function WorkoutDetailPage() {
           {isActive && (
             <AppButton block size="lg" loading={finishing} onClick={handleFinish}>
               <Check className="h-4 w-4" aria-hidden="true" />
-              {finishing ? 'Finishing…' : 'Finish Workout'}
+              {finishing ? 'Chiusura…' : 'Fine allenamento'}
             </AppButton>
           )}
 
@@ -200,7 +201,7 @@ export default function WorkoutDetailPage() {
               className={cn(buttonVariants({ variant: 'outline' }), 'flex-1')}
             >
               <Pencil className="h-4 w-4" aria-hidden="true" />
-              Edit
+              Modifica
             </Link>
             <AppButton
               variant="destructive"
@@ -208,12 +209,12 @@ export default function WorkoutDetailPage() {
               onClick={() => setConfirmOpen(true)}
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-              Delete
+              Elimina
             </AppButton>
           </div>
 
           <AppButton variant="ghost" block onClick={() => setSaveOpen(true)}>
-            Save as My Template
+            Salva come scheda
           </AppButton>
 
           {orderedExercises.length > 0 ? (
@@ -229,8 +230,8 @@ export default function WorkoutDetailPage() {
           ) : (
             <StatusView
               icon={Dumbbell}
-              title="No exercises"
-              description="This workout doesn't have any exercises yet."
+              title="Nessun esercizio"
+              description="Questo allenamento non ha ancora esercizi."
             />
           )}
         </>
@@ -238,13 +239,13 @@ export default function WorkoutDetailPage() {
 
       <Modal
         open={confirmOpen}
-        title="Delete workout?"
+        title="Eliminare l’allenamento?"
         onClose={() => (deleting ? null : setConfirmOpen(false))}
       >
         <div className="flex flex-col gap-4 p-4">
           <p className="text-sm text-muted-foreground">
-            This permanently deletes “{workout?.name}” and all of its exercises and
-            sets. This action can't be undone.
+            Elimini per sempre “{workout?.name}” con tutti i suoi esercizi e le
+            serie. L’operazione non si può annullare.
           </p>
           <AppButton
             variant="destructive"
@@ -252,7 +253,7 @@ export default function WorkoutDetailPage() {
             loading={deleting}
             onClick={handleDelete}
           >
-            {deleting ? 'Deleting…' : 'Delete workout'}
+            {deleting ? 'Eliminazione…' : 'Elimina allenamento'}
           </AppButton>
           <AppButton
             variant="ghost"
@@ -260,7 +261,7 @@ export default function WorkoutDetailPage() {
             disabled={deleting}
             onClick={() => setConfirmOpen(false)}
           >
-            Cancel
+            Annulla
           </AppButton>
         </div>
       </Modal>

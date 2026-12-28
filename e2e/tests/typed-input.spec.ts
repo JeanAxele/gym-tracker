@@ -18,20 +18,20 @@ test.describe('typing set values key by key', () => {
     await startWorkout(page, name);
 
     await addExercise(page, 'Plank');
-    const seconds = exerciseCard(page, 'Plank').getByLabel('Set 1 seconds');
+    const seconds = exerciseCard(page, 'Plank').getByLabel('Serie 1 secondi');
     await typeInto(seconds, '605');
     await expect(seconds).toHaveValue('605');
     await seconds.blur();
-    await expect(exerciseCard(page, 'Plank').getByLabel('Set 1 minutes')).toHaveValue('10');
+    await expect(exerciseCard(page, 'Plank').getByLabel('Serie 1 minuti')).toHaveValue('10');
     await expect(seconds).toHaveValue('5');
 
     const run = `Run ${Date.now()}`;
-    await page.getByRole('button', { name: 'Add exercise' }).tap();
-    await page.getByRole('button', { name: 'Create personal exercise' }).tap();
-    await page.getByLabel('Name', { exact: true }).fill(run);
-    await page.getByRole('radio', { name: 'Distance' }).check();
-    await page.getByRole('button', { name: 'Create exercise' }).tap();
-    const km = exerciseCard(page, run).getByLabel('Set 1 distance (km)');
+    await page.getByRole('button', { name: 'Aggiungi esercizio' }).tap();
+    await page.getByRole('button', { name: 'Crea esercizio personale' }).tap();
+    await page.getByLabel('Nome', { exact: true }).fill(run);
+    await page.getByRole('radio', { name: 'Distanza' }).check();
+    await page.getByRole('button', { name: 'Crea esercizio' }).tap();
+    const km = exerciseCard(page, run).getByLabel('Serie 1 distanza (km)');
     for (const value of ['0.05', '10.05', '1.05']) {
       await typeInto(km, value);
       await expect(km).toHaveValue(value);
@@ -48,44 +48,44 @@ test.describe('typing set values key by key', () => {
     await waitForSyncIdle(page);
     const name = testName('No weight');
     await startWorkout(page, name);
-    await addExercise(page, 'Bench Press');
+    await addExercise(page, 'Panca piana');
     await fillSet(page, 1, { reps: 10, weight: 60 });
     await waitForSyncIdle(page);
 
-    await page.getByLabel('Set 1 weight (kg)').fill('');
-    await page.getByLabel('Set 1 weight (kg)').blur();
+    await page.getByLabel('Serie 1 peso (kg)').fill('');
+    await page.getByLabel('Serie 1 peso (kg)').blur();
     await expect
       .poll(async () => (await api.findWorkout(name))?.exercises?.[0]?.sets[0]?.weight_kg)
       .toBeNull();
     await page.reload();
-    await expect(page.getByLabel('Set 1 reps')).toHaveValue('10');
-    await expect(page.getByLabel('Set 1 weight (kg)')).toHaveValue('');
+    await expect(page.getByLabel('Serie 1 ripetizioni')).toHaveValue('10');
+    await expect(page.getByLabel('Serie 1 peso (kg)')).toHaveValue('');
   });
 
   test('an impossible value is explained in the row and never blocks the sync', async ({ app: page, api }) => {
     await waitForSyncIdle(page);
     const name = testName('Invalid');
     await startWorkout(page, name);
-    await addExercise(page, 'Bench Press');
+    await addExercise(page, 'Panca piana');
     await fillSet(page, 1, { reps: 10, weight: 60 });
     await waitForSyncIdle(page);
 
-    const weight = page.getByLabel('Set 1 weight (kg)');
+    const weight = page.getByLabel('Serie 1 peso (kg)');
     for (const bad of ['-5', '10000']) {
       await weight.fill(bad);
       await weight.blur();
-      await expect(errorIn(page, 'Bench Press')).toContainText('Weight must be');
+      await expect(errorIn(page, 'Panca piana')).toContainText('Il peso deve essere');
       await expect(syncStatus(page)).toHaveCount(0);
     }
-    await page.getByRole('button', { name: 'Finish Workout' }).tap();
-    await expect(page.getByText('Fix the highlighted set of Bench Press')).toBeVisible();
+    await page.getByRole('button', { name: 'Fine allenamento' }).tap();
+    await expect(page.getByText('Correggi la serie evidenziata di Panca piana')).toBeVisible();
     expect((await api.findWorkout(name))?.exercises?.[0]?.sets[0]?.weight_kg).toBe(60);
 
     await weight.fill('62.5');
     await weight.blur();
-    await expect(errorIn(page, 'Bench Press')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Finish Workout' }).tap();
-    await expect(page.getByText('Completed')).toBeVisible();
+    await expect(errorIn(page, 'Panca piana')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Fine allenamento' }).tap();
+    await expect(page.getByText('Concluso')).toBeVisible();
     await waitForSyncIdle(page);
     expect((await api.findWorkout(name))?.exercises?.[0]?.sets[0]?.weight_kg).toBe(62.5);
   });

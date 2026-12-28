@@ -41,7 +41,7 @@ export async function startTemplate(id) {
       .map(([key, value]) => [key.replace('target_', 'planned_'), value])),
   }));
   if (exercises.some((item) => item.exercise.is_active === false)) {
-    throw new Error('This template contains an archived exercise.');
+    throw new Error('La scheda contiene un esercizio archiviato.');
   }
   return createLocalWorkout({ name: template.name, exercises, source_template_id: template.id });
 }

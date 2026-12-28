@@ -26,7 +26,7 @@ export default function useAsync(asyncFn, deps = []) {
         if (active) setData(result);
       })
       .catch((err) => {
-        if (active) setError(err?.message || 'Something went wrong.');
+        if (active) setError(err?.message || 'Qualcosa è andato storto.');
       })
       .finally(() => {
         if (active) setLoading(false);

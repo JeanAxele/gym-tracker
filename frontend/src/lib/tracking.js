@@ -1,16 +1,21 @@
+import { exerciseNameLabel } from '@/lib/exerciseNames.js';
 import { formatDistance, formatDuration } from '@/utils/format.js';
 
 export const TRACKING_TYPES = ['reps', 'duration', 'distance'];
+
+// Rounds and stretches have no load: a kg field would only be in the way.
+const NO_WEIGHT_GROUPS = ['Boxing', 'Stretching'];
 
 export function trackingOf(exercise) {
   return {
     primary: exercise?.primary_tracking_type || 'reps',
     secondaries: exercise?.secondary_tracking_types || [],
+    ...(NO_WEIGHT_GROUPS.includes(exercise?.muscle_group) && { noWeight: true }),
   };
 }
 
 export function showsField(tracking, field) {
-  if (field === 'weight_kg') return true;
+  if (field === 'weight_kg') return !tracking.noWeight;
   return (
     tracking.primary === field || tracking.secondaries.includes(field)
   );
@@ -35,7 +40,7 @@ export function shouldDeleteSetViaApi(row) {
 }
 
 export function exerciseDisplayName(exercise) {
-  return exercise?.name || 'Unknown exercise';
+  return exerciseNameLabel(exercise?.name) || 'Esercizio sconosciuto';
 }
 
 export function isArchivedExercise(exercise) {
@@ -49,17 +54,17 @@ export function setRowError(row, tracking) {
   if (showsField(tracking, 'reps') && has(row.reps)) {
     const reps = Number(row.reps);
     if (!Number.isInteger(reps) || reps < 1 || reps > 9999) {
-      return 'Reps must be a whole number from 1 to 9999.';
+      return 'Le ripetizioni devono essere un numero intero da 1 a 9999.';
     }
   }
   if (showsField(tracking, 'duration') && has(row.duration_seconds)
       && !Number.isInteger(Number(row.duration_seconds))) {
-    return 'Time must be in whole seconds.';
+    return 'Il tempo deve essere in secondi interi.';
   }
   if (has(row.weight_kg)) {
     const weight = Number(row.weight_kg);
     if (!(weight >= 0 && weight < 10000) || Number(weight.toFixed(2)) !== weight) {
-      return 'Weight must be from 0 to 9999.99 kg, with up to 2 decimals.';
+      return 'Il peso deve essere tra 0 e 9999,99 kg, con al massimo 2 decimali.';
     }
   }
   return null;
@@ -160,11 +165,11 @@ function rangeText(min, max, format) {
 export function formatPlannedHint(we) {
   if (!we) return '';
   const parts = [];
-  if (we.planned_sets) parts.push(`${we.planned_sets} sets`);
+  if (we.planned_sets) parts.push(`${we.planned_sets} serie`);
   const reps = rangeText(
     we.planned_reps_min,
     we.planned_reps_max,
-    (n) => `${n} reps`
+    String
   );
   const duration = rangeText(
     we.planned_duration_seconds_min,
@@ -176,7 +181,7 @@ export function formatPlannedHint(we) {
     we.planned_distance_meters_max,
     formatDistance
   );
-  if (reps) parts.push(reps);
+  if (reps) parts.push(`${reps} rip.`);
   if (duration) parts.push(duration);
   if (distance) parts.push(distance);
   return parts.join(' · ');
@@ -184,11 +189,11 @@ export function formatPlannedHint(we) {
 
 export function formatSetLine(set) {
   const bits = [];
-  if (set.reps != null) bits.push(`${set.reps} reps`);
+  if (set.reps != null) bits.push(`${set.reps} rip.`);
   if (set.duration_seconds != null) bits.push(formatDuration(set.duration_seconds));
   if (set.distance_meters != null) bits.push(formatDistance(set.distance_meters));
   if (set.weight_kg != null) bits.push(`${set.weight_kg} kg`);
-  return bits.filter(Boolean).join(' · ') || 'Logged';
+  return bits.filter(Boolean).join(' · ') || 'Registrata';
 }
 
 export function lastWeightMap(rows = []) {

@@ -11,7 +11,7 @@ export default function ProtectedRoute({ children }) {
   const location = useLocation();
 
   if (isLoading) {
-    return <LoadingScreen label="Checking your session…" />;
+    return <LoadingScreen label="Verifico l’accesso…" />;
   }
 
   if (!isAuthenticated) {

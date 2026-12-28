@@ -11,7 +11,7 @@ export default function PublicRoute({ children }) {
   const location = useLocation();
 
   if (isLoading) {
-    return <LoadingScreen label="Loading…" />;
+    return <LoadingScreen label="Caricamento…" />;
   }
 
   if (isAuthenticated) {

@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
-HEAD = "49c73a76d1a4"
+HEAD = "a7c1d52e9b34"
 EXPECTED_TABLES = {
     "workout_sync_receipts",
     "alembic_version",
@@ -103,3 +103,21 @@ def test_head_downgrade_refuses_non_sentinel_clocks():
         assert "Refusing to downgrade" in (refused.stderr + refused.stdout)
     finally:
         os.unlink(path)
+
+
+def test_boxing_and_stretching_reach_a_database_that_never_runs_the_seeder():
+    """A deploy only migrates. The seeder must then find nothing left to add for them."""
+    import importlib.util
+    import pathlib
+
+    from app.seed.exercises_seed import PREDEFINED_EXERCISES
+
+    path = next((pathlib.Path(__file__).parents[1] / "alembic" / "versions").glob("a7c1d52e9b34_*.py"))
+    spec = importlib.util.spec_from_file_location("boxing_migration", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    seeded = [
+        (e["slug"], e["name"], e["muscle_group"], e["synonyms"])
+        for e in PREDEFINED_EXERCISES if e["muscle_group"] in ("Boxing", "Stretching")
+    ]
+    assert [tuple(row) for row in module.EXERCISES] == seeded

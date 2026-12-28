@@ -8,8 +8,8 @@ raw name is no longer the seed key.
 
 `primary_tracking` is stated explicitly for every entry rather than defaulted.
 Every one of these movements is a dynamic resistance exercise counted in
-repetitions except `plank`, an isometric hold measured in seconds. None of them
-is distance-based.
+repetitions except `plank`, boxing and stretching, measured in seconds. None of
+them is distance-based.
 
 `synonyms` are the common gym shorthand a resolver should accept. They are a
 curated starting point, deliberately excluding aliases that name a *different*
@@ -183,5 +183,91 @@ PREDEFINED_EXERCISES: list[dict] = [
         "muscle_group": "Core",
         "primary_tracking": TrackingType.reps,
         "synonyms": ["Kneeling Cable Crunch"],
+    },
+    # Boxing and stretching: measured in time. Also added to live databases by
+    # migration a7c1d52e9b34, because a deploy does not run the seeder.
+    {
+        "slug": "heavy-bag",
+        "name": "Heavy Bag",
+        "muscle_group": "Boxing",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Punching Bag", "Sacco", "Boxe al sacco"],
+    },
+    {
+        "slug": "shadow-boxing",
+        "name": "Shadow Boxing",
+        "muscle_group": "Boxing",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Boxe a vuoto", "Vuoto"],
+    },
+    {
+        "slug": "pad-work",
+        "name": "Pad Work",
+        "muscle_group": "Boxing",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Colpitori"],
+    },
+    {
+        "slug": "jump-rope",
+        "name": "Jump Rope",
+        "muscle_group": "Boxing",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Skipping Rope", "Corda", "Salto con la corda"],
+    },
+    {
+        "slug": "hamstring-stretch",
+        "name": "Hamstring Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento femorali", "Stretching femorali"],
+    },
+    {
+        "slug": "quad-stretch",
+        "name": "Quad Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento quadricipiti", "Stretching quadricipiti"],
+    },
+    {
+        "slug": "hip-flexor-stretch",
+        "name": "Hip Flexor Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento flessori dell'anca", "Stretching anca"],
+    },
+    {
+        "slug": "glute-stretch",
+        "name": "Glute Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento glutei", "Stretching glutei"],
+    },
+    {
+        "slug": "calf-stretch",
+        "name": "Calf Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento polpacci", "Stretching polpacci"],
+    },
+    {
+        "slug": "chest-stretch",
+        "name": "Chest Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento petto", "Stretching petto"],
+    },
+    {
+        "slug": "shoulder-stretch",
+        "name": "Shoulder Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento spalle", "Stretching spalle"],
+    },
+    {
+        "slug": "back-stretch",
+        "name": "Back Stretch",
+        "muscle_group": "Stretching",
+        "primary_tracking": TrackingType.duration,
+        "synonyms": ["Allungamento schiena", "Stretching schiena"],
     },
 ]

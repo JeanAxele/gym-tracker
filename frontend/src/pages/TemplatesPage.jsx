@@ -15,14 +15,14 @@ function TemplateRow({ template, onStart, startingId }) {
       <Link to={`/templates/${template.id}`} className="min-w-0 flex-1">
         <p className="truncate font-semibold leading-tight">{template.name}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {template.is_global ? 'Global' : 'My template'}
+          {template.is_global ? 'Predefinita' : 'Mia scheda'}
         </p>
       </Link>
       <div className="flex shrink-0 items-center gap-2">
         {!template.is_global && (
           <Link
             to={`/templates/${template.id}/edit`}
-            aria-label={`Edit ${template.name}`}
+            aria-label={`Modifica ${template.name}`}
             className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}
           >
             <Pencil className="h-4 w-4" />
@@ -34,7 +34,7 @@ function TemplateRow({ template, onStart, startingId }) {
           onClick={() => onStart(template.id)}
         >
           <Play className="h-4 w-4" aria-hidden="true" />
-          Start
+          Inizia
         </AppButton>
       </div>
     </div>
@@ -57,7 +57,7 @@ export default function TemplatesPage() {
       const workout = await startTemplate(templateId);
       navigate(`/workouts/${workout.id}/edit`);
     } catch (err) {
-      setStartError(err?.message || 'Could not start the template.');
+      setStartError(err?.message || 'Non è stato possibile avviare la scheda.');
       setStartingId(null);
     }
   };
@@ -65,14 +65,14 @@ export default function TemplatesPage() {
   return (
     <PageContainer className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Templates</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Schede</h1>
         <Link
           to="/templates/new"
           className={cn(buttonVariants({ size: 'sm' }))}
-          aria-label="New template"
+          aria-label="Nuova scheda"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New
+          Nuova
         </Link>
       </header>
 
@@ -84,30 +84,30 @@ export default function TemplatesPage() {
         <StatusView
           icon={Loader2}
           spinIcon
-          title="Loading templates…"
-          description="Fetching global and personal templates."
+          title="Carico le schede…"
+          description="Recupero le schede predefinite e le tue."
         />
       ) : error ? (
         <StatusView
           icon={AlertCircle}
           tone="destructive"
-          title="Couldn't load templates"
+          title="Schede non caricate"
           description={error}
         >
           <AppButton variant="outline" onClick={reload}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Try again
+            Riprova
           </AppButton>
         </StatusView>
       ) : (
         <div className="flex flex-col gap-8">
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Templates
+              Schede
             </h2>
             {globals.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No global templates yet. You can still create your own.
+                Nessuna scheda predefinita. Puoi crearne una tua.
               </p>
             ) : (
               globals.map((template) => (
@@ -123,17 +123,17 @@ export default function TemplatesPage() {
 
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              My Templates
+              Le mie schede
             </h2>
             {mine.length === 0 ? (
               <StatusView
                 icon={ClipboardList}
-                title="No personal templates"
-                description="Create one, personalize a global template, or save a Session."
+                title="Nessuna scheda personale"
+                description="Creane una, personalizzane una predefinita o salva un allenamento."
               >
                 <Link to="/templates/new" className={cn(buttonVariants())}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  New template
+                  Nuova scheda
                 </Link>
               </StatusView>
             ) : (

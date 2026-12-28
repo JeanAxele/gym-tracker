@@ -2,6 +2,7 @@
 // All other api/*.js modules import from here.
 
 import axios from 'axios';
+import { serverMessage } from '../lib/serverMessages.js';
 import { getToken } from '../utils/storage.js';
 
 import { getLocalProfile, readSnapshot, saveSnapshot } from '../offline/snapshots.js';
@@ -35,7 +36,7 @@ axiosClient.interceptors.response.use(
         await saveSnapshot(response.config, body.data).catch(() => {});
         return body.data;
       }
-      throw new Error(body.error || 'Request failed');
+      throw new Error(serverMessage(body.error) || 'Richiesta non riuscita');
     }
     return body;
   },
@@ -46,7 +47,7 @@ axiosClient.interceptors.response.use(
       if (cached !== undefined) return cached;
     }
     const apiError = error.response?.data?.error;
-    throw Object.assign(new Error(apiError || error.message), { status });
+    throw Object.assign(new Error(serverMessage(apiError || error.message)), { status });
   }
 );
 

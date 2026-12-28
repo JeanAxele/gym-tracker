@@ -1,5 +1,9 @@
 // Pure helpers for interpret/execute payloads and clarification.
 
+import { exerciseNameLabel } from '@/lib/exerciseNames.js';
+
+const TRACKING = { reps: 'ripetizioni', duration: 'tempo', distance: 'distanza' };
+
 export function interpretPayload({
   text,
   workoutId,
@@ -96,14 +100,14 @@ export function candidateLabel(reason, candidate) {
     return [candidate.name, candidate.date].filter(Boolean).join(' · ');
   }
   if (reason === 'template') {
-    const scope = candidate.is_global ? 'Global' : 'Personal';
+    const scope = candidate.is_global ? 'Predefinita' : 'Personale';
     return `${candidate.name} (${scope})`;
   }
   if (reason === 'workout_exercise') {
-    return candidate.exercise_name || `Exercise ${candidate.id}`;
+    return exerciseNameLabel(candidate.exercise_name) || `Esercizio ${candidate.id}`;
   }
   const tracking = candidate.primary_tracking_type
-    ? ` · ${candidate.primary_tracking_type}`
+    ? ` · ${TRACKING[candidate.primary_tracking_type] ?? candidate.primary_tracking_type}`
     : '';
-  return `${candidate.name || candidate.exercise_name || candidate.id}${tracking}`;
+  return `${exerciseNameLabel(candidate.name || candidate.exercise_name) || candidate.id}${tracking}`;
 }
