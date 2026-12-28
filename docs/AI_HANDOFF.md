@@ -1095,6 +1095,9 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 
 - **Rest timer** (`lib/restTimer.js`, `useRestTimer`, `RestTimerBar`): starts after a new Set, 90 s by
   default, "off" allowed. Length and running countdown live in localStorage, so a reload keeps them.
+  An exercise can have its own rest, also kept on the phone only.
+- **Weight buttons**: − and + correct a logged Set, or prepare the next ones without logging them.
+  A weight far from the last workout shows a warning and is saved anyway.
 - **Round timer** (`lib/rounds.js`, `useRoundTimer`, `RoundTimer`): for exercises measured in time.
   10 s of preparation, then rounds and pauses; each finished round is logged as a Set.
   Defaults: Boxing 3 × 3 min, Stretching 2 × 30 s, other 3 × 1 min. The choice is saved per group.
