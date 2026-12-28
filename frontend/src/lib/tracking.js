@@ -71,6 +71,21 @@ export function setRowError(row, tracking) {
   return null;
 }
 
+/** One tap of − or +: whole kilos for light dumbbells, 2.5 kg from 10 kg up. */
+export function stepWeight(value, direction) {
+  const weight = Number(value) || 0;
+  const step = weight < 10 || (weight === 10 && direction < 0) ? 1 : 2.5;
+  return Math.max(0, Number((weight + direction * step).toFixed(2)));
+}
+
+/** Probably a typing mistake (600 or 6 instead of 60), compared with the last workout. */
+export function isUnusualWeight(value, lastSets) {
+  const weight = Number(value);
+  const before = Math.max(0, ...(lastSets || []).map((set) => Number(set.weight_kg) || 0));
+  if (!weight || !before) return false;
+  return (weight >= before * 2 && weight - before >= 20) || (before >= 20 && weight <= before / 5);
+}
+
 // `recorded`: the Set already exists, so an emptied optional field must be sent as
 // null. Leaving it out would keep the old value.
 export function setWritePayload(row, tracking, { recorded = false } = {}) {
