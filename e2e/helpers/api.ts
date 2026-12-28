@@ -26,6 +26,13 @@ export interface ApiTemplate {
   name: string;
 }
 
+export interface ApiExercise {
+  id: number;
+  name: string;
+  is_global: boolean;
+  primary_tracking_type: string;
+}
+
 interface Envelope<T> {
   success: boolean;
   data: T;
@@ -89,9 +96,14 @@ export class ApiClient {
     return this.call('delete', `/templates/${id}`);
   }
 
+  listExercises(): Promise<ApiExercise[]> {
+    return this.call<ApiExercise[]>('get', '/exercises');
+  }
+
   /** Deletes only records created by this suite (name starts with the E2E prefix). */
   async cleanup(): Promise<{ workouts: number; templates: number }> {
-    const isOurs = (name: string) => name.startsWith(`${TEST_PREFIX} `);
+    // Names dictated by voice start with "E2e".
+    const isOurs = (name: string) => name.toUpperCase().startsWith(`${TEST_PREFIX} `);
     let workouts = 0;
     let templates = 0;
     for (const w of await this.listWorkouts()) {
@@ -103,6 +115,9 @@ export class ApiClient {
       if (isOurs(t.name)) {
         await this.deleteTemplate(t.id).then(() => templates++).catch(() => undefined);
       }
+    }
+    for (const e of await this.listExercises()) {
+      if (!e.is_global && isOurs(e.name)) await this.call('post', `/exercises/${e.id}/archive`).catch(() => undefined);
     }
     return { workouts, templates };
   }

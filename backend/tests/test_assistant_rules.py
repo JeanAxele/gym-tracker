@@ -212,6 +212,7 @@ def test_exercise_not_in_catalog_is_explained(text, spoken):
     result = rules.interpret(text, ctx())
     assert result.status == "unknown"
     assert result.message == f"Non trovo {spoken} tra i tuoi esercizi. Aggiungilo prima nell'app."
+    assert result.exercise == spoken
 
 
 # Shaped like a real personal catalog (custom names, no global seed).
@@ -341,3 +342,24 @@ def test_api_works_without_openai_key(client, user_a, monkeypatch):
     detail = get_workout(client, user_a["headers"], workout["id"])
     assert detail["exercises"][0]["exercise"]["name"] == "Bench Press"
     assert len(detail["exercises"][0]["sets"]) == 3
+
+
+def test_api_names_the_missing_exercise(client, user_a, monkeypatch):
+    """Voice mode uses it to offer creating the exercise."""
+    monkeypatch.setattr(get_settings(), "openai_api_key", None)
+    monkeypatch.setattr(assistant_service, "get_provider", HybridProvider)
+    workout = empty_workout(client, user_a["headers"])
+
+    def interpret(text):
+        return ok(
+            client.post(
+                "/api/assistant/interpret",
+                headers=user_a["headers"],
+                json={"text": text, "workout_id": workout["id"], "locale": "it"},
+            )
+        )
+
+    body = interpret("aggiungi la panca strana")
+    assert (body["status"], body["reason"]) == ("unknown", "exercise_not_found")
+    assert body["candidates"] == [{"name": "panca strana"}]
+    assert interpret("ciao come stai")["reason"] is None

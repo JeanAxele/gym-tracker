@@ -1026,6 +1026,13 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
   clarification ("uno/due/tre") → local commands (`lib/voiceCommands.js`, no LLM: *fine serie, annulla,
   sì/no, fine allenamento, stop voce*) → keyword gate (digits, number words, gym words, Session
   exercise names; chatter is dropped without calling `/interpret`) → `/assistant/interpret`.
+- **Local actions:** before the keyword gate, `lib/voiceActions.js` turns a sentence into an action
+  (correct / remove a set, remove / move an exercise, rest and round timers, questions) and
+  `lib/voiceEditor.js` runs it on the editor blocks with the same handlers as the buttons, so it syncs
+  like a manual edit. "fine serie" with no spoken plan logs the next planned set of the scheda.
+  Unknown exercise: `/interpret` answers `exercise_not_found` + name, and the session offers to create it.
+- **Home:** `lib/voiceHome.js` starts a workout / scheda or resumes the open one; the editor goes on
+  listening (`location.state.voice`).
 - **Plan:** 2+ `record_set` for the same exercise (e.g. "panca piana 3 serie da 10 a 60 kg") → any
   `add_exercise` runs now, sets become a client-side plan; each "fine serie" executes the next one.
   One set → executed immediately. "fine serie" with no plan → "altra serie" with focus on the last WE.
