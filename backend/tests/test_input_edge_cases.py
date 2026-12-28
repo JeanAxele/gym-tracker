@@ -79,3 +79,26 @@ def test_blank_workout_name_is_rejected_and_names_are_trimmed(client, user_a):
         client.patch(f"/api/workouts/{created['id']}", json={"name": " "}, headers=h),
         422,
     )
+
+
+def test_two_accounts_differing_only_by_case_stay_both_reachable(client, db):
+    """Before case was ignored, a phone could create both: neither may be locked out."""
+    lower = _email()
+    upper = lower.capitalize()
+    db.add(User(email=lower, hashed_password=hash_password(PASSWORD)))
+    db.commit()
+    db.add(User(email=upper, hashed_password=hash_password("another-pass-1")))
+    db.commit()
+
+    def login(email, password):
+        return client.post("/api/auth/login", json={"email": email, "password": password})
+
+    def who(resp):
+        token = ok(resp)["access_token"]
+        return ok(client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}))["email"]
+
+    assert who(login(lower, PASSWORD)) == lower
+    assert who(login(upper, "another-pass-1")) == upper
+    # Typed with other capitals, the password tells which one it is.
+    assert who(login(lower.upper(), "another-pass-1")) == upper
+    err(login(upper, "wrong-password"), 401)

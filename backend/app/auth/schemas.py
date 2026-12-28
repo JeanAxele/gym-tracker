@@ -11,24 +11,24 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 
 def _normalize_email(value: str) -> str:
-    """Emails are case-insensitive for login: phones often capitalize the first letter."""
+    """New accounts are stored lowercase: phones often capitalize the first letter."""
     return value.strip().lower()
 
 
-LoginEmail = Annotated[EmailStr, AfterValidator(_normalize_email)]
+NewEmail = Annotated[EmailStr, AfterValidator(_normalize_email)]
 
 
 class UserCreate(BaseModel):
     """Registration payload."""
 
-    email: LoginEmail
+    email: NewEmail
     password: str = Field(min_length=8, max_length=128)
 
 
 class UserLogin(BaseModel):
     """Login payload."""
 
-    email: LoginEmail
+    email: EmailStr  # as typed: the service compares it ignoring case
     password: str = Field(min_length=1, max_length=128)
 
 

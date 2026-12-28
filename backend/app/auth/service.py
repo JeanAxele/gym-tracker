@@ -40,15 +40,16 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
 
     Uses a constant-ish comparison flow to avoid leaking which side failed.
     """
-    user = (
-        db.query(User)
-        .filter(func.lower(User.email) == email.strip().lower())
-        .order_by(User.id)
-        .first()
+    typed = email.strip()
+    # Older accounts may differ only by capitals ("Xel@" and "xel@"): the exact email
+    # goes first, then the password tells which one it is. Nobody is locked out.
+    users = (
+        db.query(User).filter(func.lower(User.email) == typed.lower()).order_by(User.id).all()
     )
-    if user is None or not verify_password(password, user.hashed_password):
-        raise AuthError("Invalid email or password")
-    return user
+    for user in sorted(users, key=lambda row: row.email != typed):
+        if verify_password(password, user.hashed_password):
+            return user
+    raise AuthError("Invalid email or password")
 
 
 def issue_token(user: User) -> str:
