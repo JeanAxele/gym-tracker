@@ -42,3 +42,28 @@ test('last session, volume and records, online and offline', async ({ app: page,
   await expect(page.getByText('Nuovo record')).toHaveCount(1);
   await snap(page, testInfo, 'record');
 });
+
+test('a workout deleted on another device no longer counts as the last session', async ({ app: page, api, context }) => {
+  const exercise = 'Pushdown tricipiti';
+  await waitForSyncIdle(page);
+  const wrong = testName('Typed wrong');
+  await startWorkout(page, wrong);
+  await addExercise(page, exercise);
+  await fillSet(page, 1, { reps: 10, weight: 300 });
+  await finish(page);
+  await waitForSyncIdle(page);
+  await page.goto('/home');
+  await expect(page.getByRole('link', { name: new RegExp(wrong) })).toBeVisible();
+  await waitForSyncIdle(page);
+
+  await api.deleteWorkout((await api.findWorkout(wrong))!.id);
+  await page.reload();
+  await expect(page.getByRole('link', { name: new RegExp(wrong) })).toHaveCount(0);
+  await waitForSyncIdle(page);
+
+  await goOffline(context, page);
+  await startWorkout(page, testName('After'));
+  await addExercise(page, exercise);
+  await expect(exerciseCard(page, exercise)).not.toContainText('Ultima volta');
+  await expect(page.getByLabel('Serie 1 peso (kg)')).toHaveValue('');
+});

@@ -12,6 +12,7 @@ import {
   restoreWorkoutExercise,
   reorderWorkoutExercises,
 } from '@/api/workouts.js';
+import { QUICK_TIMEOUT } from '@/api/axiosClient.js';
 import { localHistory, remoteWorkoutContext, subscribeToSync } from '@/offline/workouts.js';
 import { localId } from '@/offline/workoutStore.js';
 import { createExercise, getLastWeights, listExercises } from '@/api/exercises.js';
@@ -126,7 +127,7 @@ export default function WorkoutEditorPage() {
   // The server answer when there is one, otherwise what this phone remembers.
   const fetchLastWeights = async (ids) => {
     try {
-      return await getLastWeights(ids, workout.id);
+      return await getLastWeights(ids, workout.id, { timeout: QUICK_TIMEOUT });
     } catch {
       const known = await localHistory().catch(() => []);
       return ids.map((exerciseId) => ({
@@ -183,7 +184,7 @@ export default function WorkoutEditorPage() {
   // setData alone is not enough: blocks are only built when the id changes.
   const refreshWorkout = useCallback(async () => {
     try {
-      const updated = await getWorkout(id);
+      const updated = await getWorkout(id, { wait: true });
       setData(updated);
       const ids = (updated.exercises || []).map((we) => we.exercise.id);
       const missing = ids.filter((exerciseId) => !(exerciseId in weightsRef.current));

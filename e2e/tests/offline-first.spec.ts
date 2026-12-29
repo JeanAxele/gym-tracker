@@ -84,4 +84,22 @@ test.describe('offline-first workouts', () => {
     await page.unroute('**/api/**');
     await waitForSyncIdle(page, 30_000);
   });
+
+  test('opens at once on a connection that never answers', async ({ app: page }) => {
+    const name = testName('Dead Wifi');
+    await waitForSyncIdle(page);
+    await startWorkout(page, name);
+    await addExercise(page, 'Face pull');
+    await fillSet(page, 1, { reps: 12, weight: 20 }, exerciseCard(page, 'Face pull'));
+    await waitForSyncIdle(page, 45_000);
+
+    // Full bars, but requests just hang: the phone still says it is online.
+    await page.route('**/api/**', () => {});
+    await page.goto('/home');
+    await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('link', { name: new RegExp(name) }).tap();
+    await page.getByRole('link', { name: 'Modifica' }).tap({ timeout: 5000 });
+    await expect(exerciseCard(page, 'Face pull').getByLabel('Serie 1 ripetizioni')).toHaveValue('12', { timeout: 5000 });
+    await page.unroute('**/api/**');
+  });
 });

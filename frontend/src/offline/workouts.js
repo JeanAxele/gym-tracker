@@ -1,5 +1,5 @@
 import { t } from '@/lib/i18n.js';
-import client from '../api/axiosClient.js';
+import client, { QUICK_TIMEOUT } from '../api/axiosClient.js';
 import { getToken } from '../utils/storage.js';
 import { toDateInputValue } from '../utils/format.js';
 import { getLocalProfile, readSnapshot } from './snapshots.js';
@@ -64,7 +64,8 @@ function localUnavailable(error) {
   return !error.status || error.status === 401 || error.status >= 500;
 }
 
-export async function getLocalWorkout(id) {
+// `wait`: the server has just changed this workout (voice), so give it the full time.
+export async function getLocalWorkout(id, { wait = false } = {}) {
   const scope = account();
   const state = await accountTransaction(scope.key);
   const row = findWorkout(state, id);
@@ -76,7 +77,10 @@ export async function getLocalWorkout(id) {
   const path = '/workouts/' + serverId;
   try {
     if (navigator.onLine === false) throw new Error('Offline');
-    const workout = await online(scope, 'get', path, undefined, { gymNetworkOnly: true });
+    const workout = await online(scope, 'get', path, undefined, {
+      gymNetworkOnly: true,
+      ...(row?.workout && !wait ? { timeout: QUICK_TIMEOUT } : {}),
+    });
     return await accountTransaction(scope.key, (current) => putRemote(current, workout, row));
   } catch (error) {
     if (localUnavailable(error)) {
@@ -94,9 +98,12 @@ export async function listLocalWorkouts() {
   const scope = account();
   let summaries;
   let failure;
+  const { ready } = await accountTransaction(scope.key);
   try {
     if (navigator.onLine !== false) {
-      summaries = await online(scope, 'get', '/workouts', undefined, { gymNetworkOnly: true });
+      summaries = await online(scope, 'get', '/workouts', undefined, {
+        gymNetworkOnly: true, ...(ready ? { timeout: QUICK_TIMEOUT } : {}),
+      });
     }
   } catch (error) {
     if (!localUnavailable(error)) throw error;
@@ -126,10 +133,15 @@ export async function listLocalWorkouts() {
   return result.sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
 }
 
-// Full details of every workout on this device (see provisionWorkouts).
+// Full details of every workout on this device (see provisionWorkouts), except the ones
+// already deleted elsewhere: they stay stored, but must not count for records.
 export async function localHistory() {
   const state = await accountTransaction(account().key);
-  return Object.values(state.workouts).map((row) => row.workout).filter(Boolean);
+  const onServer = state.summaries && new Set(state.summaries.map((item) => item.id));
+  return Object.values(state.workouts)
+    .filter((row) => row.dirty || row.recent || !onServer || onServer.has(row.serverId))
+    .map((row) => row.workout)
+    .filter(Boolean);
 }
 
 export async function provisionWorkouts() {

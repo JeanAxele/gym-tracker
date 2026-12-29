@@ -33,15 +33,23 @@ export function AuthProvider({ children }) {
         setIsLoading(false);
         return;
       }
+      // Known account: open the app now and check the session in the background. On a
+      // gym Wi-Fi that never answers, the check alone takes 8 seconds.
+      const known = getLocalProfile();
+      if (known) {
+        setUser(known);
+        setIsLoading(false);
+      }
       try {
         const me = await authApi.me();
+        if (getToken() !== existing) return; // signed out or changed account meanwhile
         if (!cancelled) {
           setLocalProfile(me);
           setTokenState(existing);
           setUser(me);
         }
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled || getToken() !== existing) return;
         const profile = getLocalProfile();
         if (profile && (!error.status || error.status === 401 || error.status >= 500)) {
           setUser(profile);

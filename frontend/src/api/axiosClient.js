@@ -10,6 +10,9 @@ import { getLocalProfile, readSnapshot, saveSnapshot } from '../offline/snapshot
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
 
+// How long to wait for the server when this phone already has an answer to show.
+export const QUICK_TIMEOUT = 3000;
+
 const axiosClient = axios.create({
   baseURL,
   timeout: 8000,
@@ -17,12 +20,15 @@ const axiosClient = axios.create({
 });
 
 // Request interceptor: attach JWT bearer if present.
-axiosClient.interceptors.request.use((config) => {
+axiosClient.interceptors.request.use(async (config) => {
   const token = config.gymToken ?? getToken();
   const profile = token === getToken() ? getLocalProfile() : null;
   config.gymAccount = profile?.id;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (config.gymQuick && await readSnapshot(config).catch(() => undefined) !== undefined) {
+    config.timeout = QUICK_TIMEOUT;
   }
   return config;
 });
