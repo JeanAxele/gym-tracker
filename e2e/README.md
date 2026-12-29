@@ -40,10 +40,10 @@ and the HTML report goes to `playwright-report/`.
 | `auth.spec.ts`            | Bad password, form validation, password toggle, route guard, session reload, logout       |
 | `workout-lifecycle.spec.ts` | Add/remove exercise, rename, history list, delete (and cancel delete)                   |
 | `templates.spec.ts`       | Save workout as template, start from it, delete template                                  |
-| `offline-first.spec.ts`   | Whole workout created/finished offline then synced, offline reload, sync indicator        |
+| `offline-first.spec.ts`   | Whole workout created/finished offline then synced, offline reload, sync indicator, dead connection |
 | `exercise-picker.spec.ts` | Search, empty state, "Added" marker, touch target sizes                                   |
 | `typed-input.spec.ts`     | Values typed key by key (km, min/sec), emptied weight, impossible values                  |
-| `history.spec.ts`         | Last session, volume and records, online and offline                                       |
+| `history.spec.ts`         | Last session, volume and records, online and offline; workouts deleted elsewhere do not count |
 | `planned-sets.spec.ts`    | One-tap planned sets, and touching a field never logs one                                  |
 | `reorder.spec.ts`         | Moving exercises, offline too, with sets kept in place                                     |
 | `rounds.spec.ts`          | Round timer for boxing and stretching, finishing with nothing logged                       |
@@ -65,7 +65,8 @@ Tests run serially (one worker) because they share one account.
 ## CI
 
 `.github/workflows/ci.yml` runs this suite on every push and pull request, against a throwaway
-server and database. `auto-deploy.sh` requires that check.
+server and database. `auto-deploy.sh` requires that check. On `main`, the
+frontend build it tested is the one that goes online (`publish` job).
 
 `.github/workflows/e2e.yml` runs it against production, only when started by hand.
 It needs the repository secrets `E2E_EMAIL` and `E2E_PASSWORD`. The report and the video/trace folder

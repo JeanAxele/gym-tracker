@@ -4,6 +4,8 @@ La build di produzione include una PWA. Dopo il primo accesso online, lascia ape
 
 Puoi aprire lo storico, iniziare da zero o da un template già scaricato, aggiungere esercizi dal catalogo locale, registrare o modificare serie e chiudere la sessione. Le serie con valori validi vengono salvate durante la modifica. Una serie prevista dalla scheda si registra toccando la spunta o cambiando un valore. Il nome si salva poco dopo che smetti di scrivere; per la data esci dal campo prima di chiudere l'app. Le modifiche restano sul dispositivo dopo la chiusura finché il profilo di Chrome mantiene i dati del sito. Il login iniziale, la modifica del catalogo o dei template, il salvataggio di un allenamento come template, l'assistente e la modalità vocale richiedono il server. Se hai già scaricato un template puoi usarlo come base per una sessione offline.
 
+Se il telefono risulta connesso ma il server non risponde, l'app si apre subito con l'account già noto e controlla la sessione in background. Storico, allenamenti, esercizi, lista dei template e avvio da un template usano la copia sul telefono dopo 3 secondi al massimo. Aprire un template per vederlo o modificarlo può richiedere fino a 8 secondi.
+
 Tornato online, apri l'app e tienila attiva durante la sincronizzazione. Se la sessione è scaduta, entra di nuovo con lo stesso account. La coda resta sul dispositivo e un altro account non può vederla né inviarla. Se la stessa sessione è cambiata sul server, puoi aprire la copia locale e sincronizzarla come allenamento separato, oppure confermare che vuoi tenere la versione del server. Un rifiuto di validazione conserva i dati locali e offre un nuovo tentativo dopo la correzione.
 
 ## Prova locale senza costi

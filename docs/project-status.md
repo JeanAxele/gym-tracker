@@ -23,6 +23,7 @@ The planned roadmap (Phases 1–9, `AI_HANDOFF.md` §8) is complete. Later work 
 * Rest timer, and round timer for exercises measured in time
 * Last session, workout volume and personal records, also offline
 * Installable PWA: workouts can be created and edited offline, then synced
+* On a connection that never answers, the app opens at once and falls back to the phone's copy after 3 seconds
 * Voice mode from the Home and the workout editor (needs a connection)
 * English by default, Italian by choice; the voice language is a separate setting
 * Light, dark and system theme
@@ -30,8 +31,9 @@ The planned roadmap (Phases 1–9, `AI_HANDOFF.md` §8) is complete. Later work 
 ### Tests and deploy
 
 * CI on every push and pull request: backend pytest, frontend Vitest and build, Playwright E2E
-* `scripts/auto-deploy.sh` publishes a new `main` commit only when the checks are green, with the app already built by GitHub, and
-  goes back to the previous version if the deploy fails
+* On `main`, once those pass, the `publish` job adds the tested frontend build to the `site-build` branch
+* `scripts/auto-deploy.sh` publishes a new `main` commit only when all four checks are green. The server
+  downloads that build instead of running npm, and goes back to the previous version if the deploy fails
 
 ## Not done
 

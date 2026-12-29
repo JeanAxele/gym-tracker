@@ -102,8 +102,9 @@ gym-tracker-app/
   the choice in `localStorage`. All colors come from CSS variables in
   `styles/global.css`, so adding/refining themes never touches components.
 - **HTTP layer**: a single Axios instance in `api/axiosClient.js` attaches the
-  JWT bearer, unwraps the `{success,data,error}` envelope, and handles 401
-  globally. Per-resource modules (`auth.js`, `workouts.js`, ...) are thin.
+  JWT bearer, unwraps the `{success,data,error}` envelope, and answers with the
+  copy saved on the phone when the server is unreachable or the session has
+  expired. Per-resource modules (`auth.js`, `workouts.js`, ...) are thin.
 - **Routing**: `react-router-dom` v7 nested routes; a `ProtectedRoute` guard
   redirects to `/login` when there is no token.
 - **Offline**: production builds are an installable PWA. Workouts are edited in
@@ -183,7 +184,7 @@ npm run build
 ```
 
 The browser suite is described in [e2e/README.md](e2e/README.md). CI runs all three on every push
-and pull request.
+and pull request; on `main` it then publishes the tested frontend build to the `site-build` branch.
 
 ### Docker (backend)
 
@@ -277,6 +278,6 @@ Per [agents.md](agents.md):
 - **Phase 9 — Voice Assistant** accepts speech in supported browsers or typed text from Home and the session editor. Adding exercises and sets runs at once; creating, starting from a template and finishing ask for confirmation. Common Italian and English phrases are understood without any key; `OPENAI_API_KEY` in the backend environment is optional and handles the rest.
 - **Voice mode** runs a whole workout hands-free from Home or the session editor. It needs a connection.
 - **Offline workouts**, rest and round timers, exercise reordering, last session, volume and personal records.
-- **Deploy**: `scripts/auto-deploy.sh` runs on the server and publishes a new `main` commit only after its CI checks pass, with rollback on failure.
+- **Deploy**: `scripts/auto-deploy.sh` runs on the server and publishes a new `main` commit only after its CI checks pass, with rollback on failure. The frontend is built by GitHub, not on the server.
 
 See [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) §§2.16–2.20 for implementation details and §8 for the roadmap.

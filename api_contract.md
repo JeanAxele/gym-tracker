@@ -29,7 +29,7 @@ Errors use the same envelope with `success: false`, `data: null` and a message i
 | Method | Path | Notes |
 | --- | --- | --- |
 | POST | `/auth/register` | 201. `{ email, password }`, password 8–128 characters. The email is stored lowercase and compared ignoring case |
-| POST | `/auth/login` | Returns `{ access_token, token_type }` |
+| POST | `/auth/login` | Returns `{ access_token, token_type }`. The email is compared ignoring case; if older accounts differ only by case, the exact email is tried first and the password decides |
 | GET | `/auth/me` | Current user |
 
 ## Exercises
@@ -117,6 +117,6 @@ Set fields, all optional except the primary metric of the exercise:
 
 - `operation_id`, a UUID that the client keeps unchanged across retries.
 - `workout`, the full `WorkoutUpdate` snapshot, or `null` to delete. Existing child IDs are explicit. Omitted child IDs create new rows.
-- `workout_id` and `base_revision` for an existing workout. Omit both for creation and provide `started_at`. The optional `ended_at` records completion. `source_template_id` may be supplied on creation.
+- `workout_id` and `base_revision` for an existing workout. Omit both for creation and provide `started_at`. The optional `ended_at` records completion. If both times are sent, an `ended_at` before `started_at` gives HTTP 422; on an existing workout sent without `started_at`, an earlier end is raised to the stored start. `source_template_id` may be supplied on creation.
 
 The response envelope contains `data.workout`, the canonical workout with its new revision, or `null` after a delete. The mutation and receipt commit in one transaction. The same UUID and payload return the original result. A stale revision or a UUID reused with different data returns HTTP 409. A missing or inaccessible workout returns HTTP 404. The client retains pending changes for recovery.

@@ -5,7 +5,7 @@
 > *actually implemented today*, the *locked* domain decisions that must not be re-litigated, the known
 > technical debt, and the exact next task.
 >
-> **Branch:** `main` · **Last verified:** 2026-12-28 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
+> **Branch:** `main` · **Last verified:** 2026-12-29 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
 >
 > **Project state:** **Phase 1 — Alembic Foundation: COMPLETED** (§2.9) ·
 > **Phase 2 — Exercise Domain: COMPLETED** (§2.10) ·
@@ -122,7 +122,7 @@ Hard rules already followed by the codebase:
 
 # 2. CURRENT IMPLEMENTATION STATE
 
-> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-28**.
+> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-29**.
 > §2.9–§2.15 are the delivery records of each phase and describe the state at that time.
 > **Planned functionality is marked explicitly and is NOT implemented.**
 
@@ -131,9 +131,10 @@ Hard rules already followed by the codebase:
 - `POST /api/auth/register` → creates user, 201, returns `UserOut`.
 - `POST /api/auth/login` → returns `{ access_token, token_type }`.
 - `GET /api/auth/me` → returns current user, requires bearer token.
-- Emails are case-insensitive: register/login lowercase the address, and lookups use
-  `lower(email)` so older mixed-case rows still log in (oldest account wins on a case clash).
-  Stored emails are never rewritten. (2026-12-28)
+- Emails are case-insensitive: register stores the address lowercase, and lookups use
+  `lower(email)` so older mixed-case rows still log in. If two older accounts differ only by case,
+  login tries the exact email first and the password decides, so both stay reachable.
+  Stored emails are never rewritten.
 - Password hashing via passlib/bcrypt; JWT signed HS256 with `sub = user.id`, expiry from
   `JWT_EXPIRE_MINUTES` (default 60).
 - `app/core/dependencies.py::get_current_user` resolves the bearer token to a `User`.
@@ -299,11 +300,13 @@ Routing (`src/routes/AppRoutes.jsx`, with `ProtectedRoute` / `PublicRoute` guard
 
 Working features:
 
-- **Auth flow**: `AuthContext` with `login/register/logout`, hydration from `/auth/me`, token in
-  `localStorage` (`src/utils/storage.js`), global `401` handling — the Axios response interceptor
-  clears the token and dispatches an `auth:unauthorized` window event that `AuthContext` listens to.
+- **Auth flow**: `AuthContext` with `login/register/logout`, token in `localStorage`
+  (`src/utils/storage.js`). A known account opens at once and `/auth/me` is checked in the background.
+  A `401` does not sign out while the account is known on the phone: local data stays usable and
+  `SyncStatus` asks to sign in again.
 - **Response unwrapping**: the Axios interceptor unwraps `{success,data,error}` so API modules return
-  `data` directly and throw `Error(error)` on failure.
+  `data` directly and throw `Error(error)` on failure. When the server is unreachable, or answers 401
+  or 5xx, supported reads return the snapshot saved on the phone (`src/offline/snapshots.js`).
 - **Theme system**: system / light / dark with `localStorage` persistence and an anti-FOUC inline
   script in `index.html`; `ThemeToggle` in the header.
 - **Layout**: `AppShell` + `Header` + `BottomNav`, mobile-first with safe-area padding.
@@ -390,13 +393,15 @@ Template Start/independence/save-as-template, last-weights scoping, Alembic
 fresh-head + defensive downgrade, Pydantic 422 `details` exception, runtime FK.
 
 **Frontend:** `npm test` → Vitest on `src/lib/*.test.js` (tracking, history, timers, language,
-speech, voice). `src/offline/workoutSync.integration.test.js` is skipped unless it is given a
+speech, voice) and `src/offline/workouts.test.js` (local store).
+`src/offline/workoutSync.integration.test.js` is skipped unless it is given a
 test server (`docs/OFFLINE.md`). `npm run build` stays a gate.
 
 **E2E:** `e2e/` is a Playwright suite at Galaxy S21 size, see `e2e/README.md`.
 
 **CI:** `.github/workflows/ci.yml` runs backend pytest, frontend test and build, and the E2E
-suite against a throwaway server and database. `e2e.yml` targets production, by hand only.
+suite against a throwaway server and database; on `main` the `publish` job then stores the tested
+build (§2.20). `e2e.yml` targets production, by hand only.
 
 ## 2.8 Known inconsistencies (verified)
 
@@ -1023,6 +1028,14 @@ Every editor write (`src/api/workouts.js`, `src/api/sets.js`) changes the Indexe
 `src/offline/workoutSync.js` sends as one full snapshot to `/workouts/sync`
 (`app/workouts/sync.py`). Request rules and conflicts are in `api_contract.md`.
 
+- **Slow or dead connection:** requests time out after 8 s, but only 3 s (`QUICK_TIMEOUT` in
+  `axiosClient.js`) when the phone already has a copy to show. Opening a template to view or edit it
+  keeps 8 s, so an edit does not start from an old version.
+- **Deleted elsewhere:** a workout missing from the last server list stays stored, but `localHistory()`
+  leaves it out, so it does not count for last session, suggested weight or records.
+- **Clock moved back:** `completeWorkout` never sets `ended_at` before `started_at`, which the server
+  would refuse.
+
 An earlier, simpler offline patch (localStorage write queue, hand-written `public/sw.js`,
 `OfflineBanner`) was briefly on `main` and was **dropped** in the merge in favour of this one.
 
@@ -1038,7 +1051,8 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Offline store integration:** voice writes go straight to the server with *server* ids
   (`/assistant/execute`; undo = `DELETE /sets/{id}`, `DELETE /workout-exercises/{id}`), after
   `syncPendingWorkouts()` so local edits are pushed first; the editor then re-reads the workout
-  (`getLocalWorkout` refreshes the local copy when it is not dirty). Assistant calls use a 30 s timeout
+  (`getLocalWorkout` with `wait: true` refreshes the local copy when it is not dirty, with the full 8 s
+  so it does not show old data). Assistant calls use a 30 s timeout
   (axiosClient default is 8 s; the provider may take 20 s).
 - **Hook:** `useVoiceWorkout` = `createContinuousListener` (`lib/speech.js`: `continuous=true`, restarted
   on every `end`, paused while TTS speaks and while the tab is hidden, stops on mic-denied / `network` /
@@ -1968,13 +1982,15 @@ gym-tracker-app/
 ├── api_contract.md              # current endpoint list + sync rules
 ├── README.md                    # overview and setup instructions
 ├── .github/workflows/           # ci.yml (every push), e2e.yml (production, by hand)
-├── scripts/                     # deploy.sh, auto-deploy.sh (server), deploy.ps1 (PC)
+├── scripts/                     # deploy.sh, auto-deploy.sh (server), deploy.ps1 (PC),
+│                                #   publish-build.sh (GitHub Actions)
 ├── e2e/                         # Playwright suite
 ├── docs/
 │   ├── AI_HANDOFF.md            # ← this file (durable context)
 │   ├── project-status.md        # short current status
 │   ├── OFFLINE.md               # offline use and checks
-│   ├── reports/                 # latest task report
+│   ├── CHANGELOG.md             # changes by date
+│   ├── reports/                 # reports, by date
 │   └── decision-log.md          # EMPTY
 ├── backend/
 │   ├── .venv/                   # Python venv (git-ignored)
@@ -2025,7 +2041,7 @@ gym-tracker-app/
     ├── index.html               # contains anti-FOUC theme script
     └── src/
         ├── main.jsx / App.jsx
-        ├── api/                 # axiosClient.js (envelope unwrap + 401 event), auth, exercises,
+        ├── api/                 # axiosClient.js (envelope unwrap + local copy), auth, exercises,
         │                        #   workouts, templates, sets.js, assistant.js
         ├── context/             # AuthContext.jsx, ThemeContext.jsx
         ├── routes/              # AppRoutes.jsx, ProtectedRoute.jsx, PublicRoute.jsx
