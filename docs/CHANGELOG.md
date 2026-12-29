@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-29
+
+### Fixed
+- Con una connessione che non risponde l'app si apre subito e usa i dati già sul telefono dopo 3 secondi al massimo (prima 8 secondi per ogni passaggio).
+- Gli allenamenti cancellati da un altro dispositivo non contano più per "Ultima volta", peso suggerito e record.
+- Un orologio del telefono spostato indietro non blocca più la sincronizzazione di un allenamento concluso.
+
+### Tests
+- Due nuovi test E2E e `frontend/src/offline/workouts.test.js`.
+
+Report: [docs/reports/2026-12-29-0405.md](reports/2026-12-29-0405.md)
+
 ## 2026-12-28
 
 ### Fixed

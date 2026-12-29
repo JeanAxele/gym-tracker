@@ -18,7 +18,9 @@ export function deleteWorkout(id) {
 
 export function completeWorkout(id) {
   return editLocalWorkout(id, (_, workout) => {
-    workout.ended_at ??= new Date().toISOString();
+    // The phone clock can move back during a workout: the server refuses an end before
+    // the start, and the workout would never sync.
+    workout.ended_at ??= new Date(Math.max(Date.now(), Date.parse(workout.started_at) || 0)).toISOString();
     return workout;
   });
 }

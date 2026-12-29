@@ -6,11 +6,11 @@ import { createLocalWorkout } from '../offline/workouts.js';
 import { localId } from '../offline/workoutStore.js';
 
 export async function listTemplates() {
-  return client.get('/templates');
+  return client.get('/templates', { gymQuick: true });
 }
 
-export async function getTemplate(id) {
-  return client.get(`/templates/${id}`);
+export async function getTemplate(id, options) {
+  return client.get(`/templates/${id}`, options);
 }
 
 export async function createTemplate(payload) {
@@ -31,7 +31,7 @@ export async function personalizeTemplate(id, name) {
 }
 
 export async function startTemplate(id) {
-  const template = await getTemplate(id);
+  const template = await getTemplate(id, { gymQuick: true });
   const exercises = template.exercises.map(({ exercise, order_index, ...targets }) => ({
     id: localId(),
     exercise,
