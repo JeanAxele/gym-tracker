@@ -24,7 +24,8 @@ The planned roadmap (Phases 1–9, `AI_HANDOFF.md` §8) is complete. Later work 
 * Last session, workout volume and personal records, also offline
 * Installable PWA: workouts can be created and edited offline, then synced
 * On a connection that never answers, the app opens at once and falls back to the phone's copy after 3 seconds
-* Voice mode from the Home and the workout editor (needs a connection)
+* Voice mode from the Home and the workout editor (needs a connection). A set said without the exercise
+  name goes to the exercise being done, and the app says its name
 * English by default, Italian by choice; the voice language is a separate setting
 * Light, dark and system theme
 

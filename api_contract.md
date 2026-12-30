@@ -85,7 +85,7 @@ Set fields, all optional except the primary metric of the exercise:
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/templates` | Global templates plus the caller's own, summaries only |
-| POST | `/templates` | 201. `{ name, exercises? }`, each exercise with `exercise_id`, `target_sets` and optional min/max target pairs |
+| POST | `/templates` | 201. `{ name, exercises? }`, each exercise with `exercise_id`, `target_sets` (1 or more; the app's form stops at 99, the API does not) and optional min/max target pairs, where one without the other gives 422 |
 | POST | `/templates/resolve` | `{ query, scope? }`, scope `any` (default), `personal` or `global`. Same statuses as exercise resolve |
 | GET | `/templates/{template_id}` | Full detail |
 | PATCH | `/templates/{template_id}` | Personal only. Sending `exercises` replaces the whole list |
@@ -103,6 +103,9 @@ Set fields, all optional except the primary metric of the exercise:
 - `interpret` answers with `status` = `ready`, `needs_clarification`, `unknown`, `unavailable` or
   `error`. An exercise that is not in the catalog gives `unknown` with
   `reason: "exercise_not_found"` and its name in `candidates`.
+- `needs_clarification` with `reason: "workout_exercise"` means the phrase did not say which exercise
+  of the workout it is about. Its `candidates` are the exercises of the workout: send the same `text`
+  again with the chosen `id` as `focus_workout_exercise_id`.
 - Command types: `create_session`, `add_exercise`, `record_set`, `finish_session`, `start_template`.
 - `execute` answers with `status` = `executed`, `needs_clarification` or `error`. Commands already
   run before a failure are listed in `executed` and are not rolled back.

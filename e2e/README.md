@@ -39,7 +39,7 @@ and the HTML report goes to `playwright-report/`.
 | `gym-session.spec.ts`     | Login, start workout, add exercises, log sets, edit weight, delete set, offline, sync, finish |
 | `auth.spec.ts`            | Bad password, form validation, password toggle, route guard, session reload, logout       |
 | `workout-lifecycle.spec.ts` | Add/remove exercise, rename, history list, delete (and cancel delete)                   |
-| `templates.spec.ts`       | Save workout as template, start from it, delete template                                  |
+| `templates.spec.ts`       | Save workout as template, start from it, delete template; missing maximum time, Italian targets |
 | `offline-first.spec.ts`   | Whole workout created/finished offline then synced, offline reload, sync indicator, dead connection |
 | `exercise-picker.spec.ts` | Search, empty state, "Added" marker, touch target sizes                                   |
 | `typed-input.spec.ts`     | Values typed key by key (km, min/sec), emptied weight, impossible values                  |
@@ -49,7 +49,7 @@ and the HTML report goes to `playwright-report/`.
 | `rounds.spec.ts`          | Round timer for boxing and stretching, finishing with nothing logged                       |
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
 | `voice-mode.spec.ts`      | Voice plan, log, undo, ignored chatter, finish; losing signal turns voice off              |
-| `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap                        |
+| `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap; exercise added with its sets, sets without a name |
 | `language.spec.ts`        | English by default, Italian by choice, voice language kept apart                           |
 | `manual-comfort.spec.ts`  | Weight buttons, unusual weight warning, a rest for each exercise                          |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |

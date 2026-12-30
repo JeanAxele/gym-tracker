@@ -5,7 +5,7 @@
 > *actually implemented today*, the *locked* domain decisions that must not be re-litigated, the known
 > technical debt, and the exact next task.
 >
-> **Branch:** `main` · **Last verified:** 2026-12-29 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
+> **Branch:** `main` · **Last verified:** 2026-12-30 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
 >
 > **Project state:** **Phase 1 — Alembic Foundation: COMPLETED** (§2.9) ·
 > **Phase 2 — Exercise Domain: COMPLETED** (§2.10) ·
@@ -122,7 +122,7 @@ Hard rules already followed by the codebase:
 
 # 2. CURRENT IMPLEMENTATION STATE
 
-> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-29**.
+> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-30**.
 > §2.9–§2.15 are the delivery records of each phase and describe the state at that time.
 > **Planned functionality is marked explicitly and is NOT implemented.**
 
@@ -319,7 +319,8 @@ Working features:
 - **Workout detail**: tracking-aware set lines (`weight_kg`, duration, distance),
   planned hints, totals and volume, "New record" badge, Finish Workout, Save as My Template.
 - **Templates**: list (global vs My Templates), start, personalize, personal
-  create/edit/delete, save-Session-as-template.
+  create/edit/delete, save-Session-as-template. The form allows 1–99 target Sets and explains a
+  missing minimum or maximum (`lib/validators.js`); the API itself has no upper limit.
 - **Exercise picker**: grouped catalog plus in-picker personal create
   (name + primary tracking + optional extras / muscle group).
 - **UI primitives**: `AppButton`, `AppInput`, `AuthCard`, `PageContainer`, `LoadingScreen`,
@@ -393,7 +394,7 @@ Template Start/independence/save-as-template, last-weights scoping, Alembic
 fresh-head + defensive downgrade, Pydantic 422 `details` exception, runtime FK.
 
 **Frontend:** `npm test` → Vitest on `src/lib/*.test.js` (tracking, history, timers, language,
-speech, voice) and `src/offline/workouts.test.js` (local store).
+speech, voice, form validation) and `src/offline/workouts.test.js` (local store).
 `src/offline/workoutSync.integration.test.js` is skipped unless it is given a
 test server (`docs/OFFLINE.md`). `npm run build` stays a gate.
 
@@ -992,6 +993,8 @@ Stops on first error/clarification. After `AddExercise`, following
 - Compound = capped ordered Phase 8 list (default max 8).
 - Incremental (`same weight`, `+5 kg`) uses the last **persisted** Set on the
   focused or uniquely identified WE. NULL weight is not 0.
+- When the exercise is not clear, the answer has `reason: "workout_exercise"`. For incremental
+  phrases it has no commands, so the sheet sends the text again with the chosen WE as focus.
 
 ### Frontend
 
@@ -1075,13 +1078,20 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Undo:** last action only — deletes the Sets / WE it created (server DELETE endpoints) and restores
   the previous plan. Finish cannot be undone server-side, so "fine allenamento" runs after a spoken
   warning + 5 s countdown ("annulla"/"no" cancels, "sì" finishes now).
+- **Set without an exercise name** ("10 a 60", "altra serie", "stesso peso"): with several exercises
+  `/interpret` answers `workout_exercise`. The controller then asks again with the exercise being done as
+  focus (`currentName()` in `voiceEditor.js`: the last one logged or added) and says its name, so a wrong
+  one can be undone. It asks "Quale?" only when nothing was done yet or that exercise appears twice.
 - **Exercise ambiguity:** interpret clarification returns only the blocked command, so the controller
-  re-interprets `"<utterance> (<chosen name>)"` to keep multi-set phrases intact.
+  interprets the whole phrase again to keep multi-set phrases intact: `"<utterance> (<chosen name>)"` for
+  a catalog exercise, the same text with the chosen WE as focus for one already in the workout.
 - **Backend:** provider instructions (`provider.py`): "N serie da R a W kg" → N `record_set`;
   `add_exercise` first only if the exercise is not already on the Session. Tests in `test_assistant.py`.
 - **Rule-based interpreter** (`app/assistant/rules.py`, `HybridProvider` = default `get_provider()`):
   common IT/EN gym phrases are parsed locally (no OpenAI call, no key needed): multi-set, single set,
-  reps-only, duration, "altra serie", "stesso peso", "± N kg", "aggiungi X", "fine allenamento".
+  weight first ("panca 60 chili 3 serie da 10"), reps-only, duration, distance, "altra serie", "stesso peso",
+  "± N kg", "aggiungi X" also with its sets, "fine allenamento". Italian numbers in words up to 999.
+  At most 7 sets per phrase (`MAX_SETS_PER_PHRASE`).
   Italian names map to catalog names via `ALIASES` (only if present in the user's catalog). Anything
   unsure → `None` → LLM if `OPENAI_API_KEY` is set, else `unknown` ("Comando non riconosciuto").
   Never emits deletes or ids. Tests: `tests/test_assistant_rules.py`.
