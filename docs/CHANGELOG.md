@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-30
+
+### Fixed
+- Voce: una serie senza il nome dell'esercizio va a quello che stai facendo, e l'app ne dice il nome. Prima chiedeva "Quale?" ogni volta.
+- Voce: capite "aggiungi panca 3 serie da 10 a 60", "aggiungi una serie", "stesso peso 8 ripetizioni", "panca 60 chili 3 serie da 10", "62 virgola 5", "centottanta", "duecento", "ho finito l'allenamento".
+- Template: il tempo massimo mancante viene segnalato (prima il salvataggio non faceva niente), obiettivi ed errori in italiano, al massimo 99 serie previste.
+
+### Tests
+- Nuovi casi in `test_assistant_rules.py`, nei test Vitest della voce e in `validators.test.js`; due nuovi test E2E.
+
+Report: [docs/reports/2026-12-30-0405.md](reports/2026-12-30-0405.md)
+
 ## 2026-12-29
 
 ### Fixed

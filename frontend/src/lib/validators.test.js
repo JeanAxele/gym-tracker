@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import { templateSchema } from './validators.js';
+
+const messages = (targets) => {
+  const result = templateSchema.safeParse({
+    name: 'Push',
+    exercises: [{ exercise_id: 1, target_sets: 3, ...targets }],
+  });
+  return result.success ? [] : result.error.issues.map((issue) => issue.message);
+};
+
+describe('template targets', () => {
+  it('accepts whole numbers and blank targets', () => {
+    expect(messages({ target_sets: '3', target_reps_min: '8', target_reps_max: '12' })).toEqual([]);
+    expect(messages({ target_reps_min: '', target_reps_max: '' })).toEqual([]);
+  });
+
+  it('explains wrong numbers with the texts of the app, not the English ones of zod', () => {
+    expect(messages({ target_sets: '' })).toEqual(['Required']);
+    expect(messages({ target_sets: '2.5' })).toEqual(['Must be a whole number']);
+    expect(messages({ target_reps_min: '0', target_reps_max: '10' })).toEqual(['Must be > 0']);
+    expect(messages({ target_reps_min: '8.5', target_reps_max: '10' })).toEqual(['Must be a whole number']);
+  });
+
+  it('stops a typing mistake that would open thousands of rows', () => {
+    expect(messages({ target_sets: '99' })).toEqual([]);
+    expect(messages({ target_sets: '3000' })).toEqual(['Must be 99 or less']);
+  });
+});

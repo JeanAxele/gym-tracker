@@ -144,3 +144,28 @@ test('a scheda by voice: "fine serie" follows it and tells what comes next', asy
     .poll(async () => (await api.findWorkout(`E2E ${word}`))?.exercises?.map((e) => e.sets.length), { timeout: 20_000 })
     .toEqual([2, 1]);
 });
+
+test('an exercise is added with its sets, and sets without a name go to the exercise being done', async ({ page, api }) => {
+  await installFakeVoice(page);
+  await login(page);
+  const name = testName('Natural phrases');
+  await startWorkout(page, name);
+  await addExercise(page, 'Panca piana');
+  await waitForSyncIdle(page);
+  await page.getByRole('button', { name: 'Modalità vocale' }).tap();
+  await expect.poll(async () => (await spoken(page)).join()).toContain('Modalità vocale attiva');
+
+  await ask(page, 'aggiungi stacco 2 serie da 5 a centottanta chili', 'Stacco da terra: 2 serie da 5 ripetizioni a 180 chili');
+  await ask(page, 'fine serie', 'Serie 1 di 2 registrata');
+  await ask(page, 'fine serie', 'serie finite');
+  await ask(page, 'stesso peso 4 ripetizioni', 'Stacco da terra. Serie registrata: 4 ripetizioni a 180 chili');
+  await ask(page, 'aggiungi una serie', 'Stacco da terra. Serie registrata: 4 ripetizioni a 180 chili');
+  // No name: the exercise being done, which changes with the last one named.
+  await ask(page, 'panca 10 a 60', 'Serie registrata: 10 ripetizioni a 60 chili');
+  await ask(page, '8 a 62 virgola 5', 'Panca piana. Serie registrata: 8 ripetizioni a 62,5 chili');
+
+  const saved = (await api.findWorkout(name))!.exercises!;
+  const sets = (exercise: string) => saved.find((e) => e.exercise.name === exercise)!.sets.map((s) => [s.reps, s.weight_kg]);
+  expect(sets('Deadlift')).toEqual([[5, 180], [5, 180], [4, 180], [4, 180]]);
+  expect(sets('Bench Press')).toEqual([[10, 60], [8, 62.5]]);
+});

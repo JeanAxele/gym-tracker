@@ -73,7 +73,7 @@ export default function VoiceAssistantSheet({
     setAssistantLocale(next);
   };
 
-  const runInterpret = async (utterance) => {
+  const runInterpret = async (utterance, chosenExerciseId) => {
     const trimmed = (utterance || text).trim();
     if (!trimmed) return;
     setError(null);
@@ -83,7 +83,7 @@ export default function VoiceAssistantSheet({
         interpretPayload({
           text: trimmed,
           workoutId,
-          focusWorkoutExerciseId,
+          focusWorkoutExerciseId: chosenExerciseId ?? focusWorkoutExerciseId,
           locale,
         })
       );
@@ -142,6 +142,11 @@ export default function VoiceAssistantSheet({
   };
 
   const chooseCandidate = (candidate) => {
+    // The answer has at most one command, and none for "altra serie": ask again with the choice.
+    if (result?.reason === 'workout_exercise' && !result.execute) {
+      runInterpret(text, candidate.id);
+      return;
+    }
     const next = applyClarification(pendingCommands, result?.reason, candidate);
     setPendingCommands(next);
     if (

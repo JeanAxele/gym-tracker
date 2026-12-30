@@ -249,7 +249,8 @@ export function createVoiceSession({
 
   // ---- execution ----------------------------------------------------------
 
-  const executeNow = async (commands) => {
+  // `focus`: { id, name } of the exercise the server was told to use, see interpretAndRun.
+  const executeNow = async (commands, focus) => {
     const res = await api.execute(commands);
     const { setIds, weIds } = executedIds(res);
     if (setIds.length || weIds.length) {
@@ -267,14 +268,16 @@ export function createVoiceSession({
       if (row.type === 'record_set') return t.logged(describeSet(commands[index], locale));
       return '';
     });
+    // The exercise was not said: name it, so a wrong one is noticed.
+    if (focus?.assumed) parts.unshift(`${exerciseNameLabel(focus.name, lang(locale))}.`);
     await say(parts.filter(Boolean).join(' '));
     return true;
   };
 
-  const createPlan = async (adds, sets) => {
+  const createPlan = async (adds, sets, focus) => {
     const planBefore = state.plan;
     let weId = sets[0].workout_exercise_id ?? null;
-    let name = sets[0].exercise_query || adds[0]?.query || '';
+    let name = sets[0].exercise_query || adds[0]?.query || focus?.name || actions?.currentName?.() || '';
     const weIds = [];
     if (adds.length) {
       const res = await api.execute(adds);
@@ -301,7 +304,7 @@ export function createVoiceSession({
     await say(t.plan(name, sets.length, desc));
   };
 
-  const runCommands = async (commands) => {
+  const runCommands = async (commands, focus = null) => {
     if (commands.some((item) => ['create_session', 'start_template'].includes(item.type))) {
       await say(t.unsupported);
       return;
@@ -313,25 +316,38 @@ export function createVoiceSession({
 
     let ok = true;
     if (sets.length >= 2 && new Set(sets.map(setTarget)).size === 1) {
-      await createPlan(adds, sets);
+      await createPlan(adds, sets, focus);
     } else if (others.length) {
-      ok = await executeNow(others);
+      ok = await executeNow(others, focus);
     }
     if (finish.length && ok) await startFinish();
   };
 
+  // "10 a 60", "altra serie": the exercise being done, when it is one of the candidates.
+  const currentCandidate = (data) => {
+    if (data.reason !== 'workout_exercise' || commandPayloads(data)[0]?.exercise_query) return null;
+    const name = actions?.currentName?.();
+    const hits = (data.candidates || []).filter((item) => name && item.exercise_name === name);
+    return hits.length === 1 ? { id: hits[0].id, name, assumed: true } : null;
+  };
+
   const interpretAndRun = async (text, focus = null) => {
     const data = await api.interpret(
-      interpretPayload({ text, workoutId: wid, focusWorkoutExerciseId: focus, locale })
+      interpretPayload({ text, workoutId: wid, focusWorkoutExerciseId: focus?.id, locale })
     );
     if (data?.status === 'ready') {
-      await runCommands(commandPayloads(data));
+      await runCommands(commandPayloads(data), focus);
       return;
     }
     if (data?.status === 'needs_clarification') {
+      const here = focus ? null : currentCandidate(data);
+      if (here) {
+        await interpretAndRun(text, here);
+        return;
+      }
       const candidates = (data.candidates || []).slice(0, MAX_CHOICES);
       if (!candidates.length) {
-        await say(data.message || t.notUnderstood);
+        await say(serverMessage(data.message, lang(locale)) || t.notUnderstood);
         return;
       }
       const labels = candidates.map((item) => candidateLabel(data.reason, item));
@@ -371,6 +387,11 @@ export function createVoiceSession({
       // The interpret clarification only returns the blocked command, so a
       // multi-set phrase would lose its sets: re-ask with the exact name.
       await interpretAndRun(`${pending.text} (${candidate.name})`);
+      return;
+    }
+    if (pending.reason === 'workout_exercise') {
+      // Same here: ask again, with the chosen exercise.
+      await interpretAndRun(pending.text, { id: candidate.id, name: candidate.exercise_name });
       return;
     }
     await runCommands(applyClarification(pending.commands, pending.reason, candidate));
@@ -426,7 +447,7 @@ export function createVoiceSession({
       if (planned) return void (await applyReply(planned));
       if (state.lastWeId) {
         // No plan: "fine serie" = one more set like the last one.
-        await interpretAndRun(t.another, state.lastWeId);
+        await interpretAndRun(t.another, { id: state.lastWeId });
         return;
       }
       await say(t.noPlan);

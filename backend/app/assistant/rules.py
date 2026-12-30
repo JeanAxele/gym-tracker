@@ -15,7 +15,7 @@ Covered:
   - "panca 10 a 60", "60 kg per 10", "trazioni 8 ripetizioni", "plank 60 secondi"
   - "10 ripetizioni di panca a 60 chili", "3 serie di panca da 10 a 60"
   - "plank 3 serie da un minuto e mezzo", "corsa 5 chilometri"
-  - "aggiungi stacco da terra"
+  - "aggiungi stacco da terra", "aggiungi panca 3 serie da 10 a 60", "aggiungi una serie"
   - "altra serie", "stesso peso", "8 con lo stesso peso", "5 chili in più"
   - "fine allenamento"
 """
@@ -152,28 +152,32 @@ def _strip_accents(text: str) -> str:
     )
 
 
+_IT_HUNDREDS = re.compile(r"(due|tre|quattro|cinque|sei|sette|otto|nove)?cento")
+
+
 def italian_number(word: str) -> Optional[int]:
-    """0-199 in words: "sessanta", "ventotto", "centoventi", "trentuno"."""
+    """0-999 in words: "sessanta", "ventotto", "centottanta", "duecentoventi"."""
     if word in _IT_UNITS and word not in {"un"}:
         return _IT_UNITS[word]
-    value = 0
-    rest = word
-    if rest.startswith("cento"):
-        value, rest = 100, rest[5:]
+    hundreds = _IT_HUNDREDS.match(word)
+    if hundreds:
+        value = 100 * _IT_UNITS.get(hundreds[1], 1)
+        rest = word[hundreds.end():]
         if not rest:
             return value
+        # elision: "centotto", "centottanta" share one "o"
+        tail = italian_number(f"o{rest}" if rest.startswith("tt") else rest)
+        return value + tail if tail and tail < 100 else None
     for tens_word, tens in _IT_TENS.items():
         # elision: "ventuno", "trentotto" drop the final vowel
         for stem in (tens_word, tens_word[:-1]):
-            if rest.startswith(stem):
-                tail = rest[len(stem):]
-                if not tail:
-                    return value + tens
-                unit = _IT_UNITS.get(tail)
+            if word.startswith(stem):
+                tail_word = word[len(stem):]
+                if not tail_word:
+                    return tens
+                unit = _IT_UNITS.get(tail_word)
                 if unit is not None and 0 < unit < 10:
-                    return value + tens + unit
-    if value and rest in _IT_UNITS:
-        return value + _IT_UNITS[rest]
+                    return tens + unit
     return None
 
 
@@ -216,6 +220,7 @@ def normalize_utterance(text: str) -> str:
 
 def _join_split_measures(s: str) -> str:
     """One measure said in two parts: "1 min e mezzo" → "90 sec", "2 kg e mezzo" → "2.5 kg"."""
+    s = re.sub(r"\b(\d+) (?:virgola|punto|point) (\d{1,2})\b", r"\1.\2", s)  # "62 virgola 5"
     s = re.sub(r"\bmezzo min\b", "30 sec", s)
     s = re.sub(r"\b(\d+) (kg|km) e mezzo\b", r"\1.5 \2", s)
     s = re.sub(r"\b(\d+) min e mezzo\b", lambda m: f"{int(m[1]) * 60 + 30} sec", s)
@@ -318,13 +323,19 @@ _WEIGHT_SEP = r"(?:a|con|at|with|da|per|x|for)"
 _FINISH = re.compile(
     r"^(?:(?:fine|termina|chiudi|finisci|concludi)(?: l)? allenamento"
     r"|allenamento (?:finito|terminato|concluso)"
+    r"|(?:ho )?(?:finito|terminato|concluso)(?: l)? allenamento"
     r"|(?:finish|end)(?: the)? workout|workout (?:done|finished))$"
 )
 _ADD = re.compile(r"^(?:aggiungi|inserisci|add)\s+(?P<ex>.+)$")
 _ANOTHER = re.compile(r"^(?:(?:un )?altra|ancora(?: 1)?|another|one more)(?: sets)?(?: uguale)?$")
+# "un'altra serie da 10 a 60": what matters is what follows.
+_ANOTHER_WITH_VALUES = re.compile(r"^(?:(?:un )?altra|ancora 1|another) sets (?:da |di |of )?(?=\d)")
 _SAME_ALL = re.compile(r"^(?:stesso peso|same weight|stessa cosa|uguale)$")
 _REPS_SAME_WEIGHT = re.compile(
     rf"^(?P<reps>{_INT})(?: reps)? (?:con |a |with )?(?:lo |the )?(?:stesso peso|same weight)$"
+)
+_SAME_WEIGHT_REPS = re.compile(
+    rf"^(?:con |with )?(?:lo |the )?(?:stesso peso|same weight)(?: per| x| for)? (?P<reps>{_INT})(?: reps)?$"
 )
 _SAME_REPS_WEIGHT = re.compile(
     rf"^(?:stesse reps|same reps) {_WEIGHT_SEP} (?P<w>{_NUM})(?: kg)?$"
@@ -345,6 +356,11 @@ _SINGLE = re.compile(
 _SETS_BY_REPS = re.compile(rf"{_INT} (?:per|for) {_NUM}$")
 _WEIGHT_FIRST = re.compile(
     rf"^(?P<ex>.*?)\s*(?P<w>{_NUM}) kg (?:per|x|for|da) (?P<reps>{_INT})(?: reps)?$"
+)
+# "panca 60 chili 3 serie da 10", "panca 60 kg 3x10"
+_MULTI_WEIGHT_FIRST = re.compile(
+    rf"^(?P<ex>.*?)\s*(?P<w>{_NUM}) kg (?:per )?(?P<n>{_INT}) "
+    rf"(?:sets(?: (?:da|di|of|x|per))?|x|by) (?P<reps>{_INT})(?: reps)?$"
 )
 # "3 serie di panca da 10 a 60", "3 serie da 10 di panca a 60"
 _MULTI_NAMED = re.compile(
@@ -374,6 +390,9 @@ _REPS_ONLY = re.compile(rf"^(?P<ex>.*?)\s*(?P<reps>{_INT}) reps$")
 _DURATION = re.compile(rf"^(?P<ex>.*?)\s*(?P<v>{_NUM}) (?P<unit>sec|min|km|meters)$")
 
 
+_LEFTOVER = re.compile(r"\b(?:sets|reps|kg|sec|min|km|meters|x)\b")
+
+
 def _dec(value: Optional[str]) -> Optional[Decimal]:
     if value is None:
         return None
@@ -398,14 +417,20 @@ class RuleBasedProvider:
         m = _ADD.match(s)
         if m:
             name = matcher.match(m["ex"])
-            if not name:
-                return _not_found(m["ex"], context)
-            return _ready(ProviderIntent(type="add_exercise", query=name))
+            if name:
+                return _ready(ProviderIntent(type="add_exercise", query=name))
+            if m["ex"] == "1 sets":  # "aggiungi una serie"
+                return _ready(_last_set(reps=True, weight=True))
+            # "aggiungi panca 3 serie da 10 a 60": the exercise and its sets in one phrase.
+            with_sets = self.interpret(m["ex"], context)
+            if with_sets is not None or _LEFTOVER.search(m["ex"]):
+                return with_sets
+            return _not_found(m["ex"], context)
 
         if _ANOTHER.match(s) or _SAME_ALL.match(s):
             return _ready(_last_set(reps=True, weight=True))
 
-        m = _REPS_SAME_WEIGHT.match(s)
+        m = _REPS_SAME_WEIGHT.match(s) or _SAME_WEIGHT_REPS.match(s)
         if m:
             intent = _last_set(weight=True)
             intent.reps = int(m["reps"])
@@ -430,7 +455,8 @@ class RuleBasedProvider:
             return _ready(intent)
 
         spoken = _PREFIX.sub("", s)  # "ho fatto 10 ripetizioni di panca"
-        for pattern in (_MULTI, _MULTI_KG, _MULTI_NAMED, _MULTI_NAMED_LAST):
+        spoken = _ANOTHER_WITH_VALUES.sub("", spoken)
+        for pattern in (_MULTI_WEIGHT_FIRST, _MULTI, _MULTI_KG, _MULTI_NAMED, _MULTI_NAMED_LAST):
             m = pattern.match(spoken)
             if m and 1 <= int(m["n"]) <= MAX_SETS_PER_PHRASE:
                 return _sets(
@@ -508,8 +534,10 @@ def _sets(
     distance: Optional[int] = None,
 ) -> Optional[ProviderInterpretation]:
     phrase = _PREFIX.sub("", phrase.strip()).strip()
-    if re.search(r"\d|\b(?:sets|reps|kg|sec|min|km|meters|x)\b", phrase):
+    if re.search(r"\d", phrase) or _LEFTOVER.search(phrase):
         return None  # leftover numbers/units: the phrase did not really fit the pattern
+    if not _phrase_key(phrase):
+        phrase = ""  # only small words: "con 60 chili 10 ripetizioni"
     name: Optional[str] = None
     if phrase:
         name = matcher.match(phrase)

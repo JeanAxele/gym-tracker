@@ -375,6 +375,14 @@ export function createEditorActions({ locale, page }) {
   return {
     run: async (action, context) => handlers[action.type]?.(action, context) ?? null,
 
+    /** Catalog name of the exercise being done, or null when nothing was done yet. */
+    currentName: () => {
+      const block = current();
+      if (!block) return null;
+      const started = block.workout_exercise_id === page.currentId() || recordedOf(block).length > 0;
+      return started ? block.exercise.name : null;
+    },
+
     /** "fine serie" without a spoken plan: log the next set of the scheda. */
     recordPlanned: async () => {
       const here = current();

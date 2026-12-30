@@ -23,9 +23,15 @@ IT_TENS.forEach((word, i) => {
     NUMBERS.set(stem + IT_UNITS[unit], (i + 2) * 10 + unit);
   }
 });
-for (const [word, value] of [...NUMBERS]) {
-  if (value > 0 && value < 100) NUMBERS.set(`cento${word}`, 100 + value);
-}
+const BELOW_HUNDRED = [...NUMBERS].filter(([, value]) => value > 0 && value < 100);
+['', '', ...IT_UNITS.slice(2, 10)].forEach((prefix, hundreds) => {
+  if (!hundreds) return; // cento, duecento … novecento
+  NUMBERS.set(`${prefix}cento`, hundreds * 100);
+  for (const [word, value] of BELOW_HUNDRED) {
+    NUMBERS.set(`${prefix}cento${word}`, hundreds * 100 + value);
+    if (/^ott(?:o|a)/.test(word)) NUMBERS.set(`${prefix}cent${word}`, hundreds * 100 + value); // centotto, centottanta
+  }
+});
 
 const ORDINALS = [
   ['prima', 'primo', 'first'], ['seconda', 'second'], ['terza', 'terzo', 'third'], ['quarta', 'quarto', 'fourth'],
