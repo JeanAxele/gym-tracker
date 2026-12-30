@@ -15,8 +15,7 @@ import {
 
 import { deleteTemplate, getTemplate, personalizeTemplate, startTemplate } from '@/api/templates.js';
 import useAsync from '@/hooks/useAsync.js';
-import { formatDistance, formatDuration } from '@/utils/format.js';
-import { exerciseDisplayName, isArchivedExercise } from '@/lib/tracking.js';
+import { exerciseDisplayName, formatPlannedHint, isArchivedExercise } from '@/lib/tracking.js';
 import PageContainer from '@/components/ui/PageContainer.jsx';
 import StatusView from '@/components/ui/StatusView.jsx';
 import AppButton, { buttonVariants } from '@/components/ui/AppButton.jsx';
@@ -24,31 +23,10 @@ import Modal from '@/components/ui/Modal.jsx';
 import AppInput from '@/components/ui/AppInput.jsx';
 import { cn } from '@/lib/utils.js';
 
-function targetLine(ex) {
-  const parts = [`${ex.target_sets} sets`];
-  if (ex.target_reps_min != null) {
-    parts.push(
-      ex.target_reps_min === ex.target_reps_max
-        ? `${ex.target_reps_min} reps`
-        : `${ex.target_reps_min}–${ex.target_reps_max} reps`
-    );
-  }
-  if (ex.target_duration_seconds_min != null) {
-    parts.push(
-      ex.target_duration_seconds_min === ex.target_duration_seconds_max
-        ? formatDuration(ex.target_duration_seconds_min)
-        : `${formatDuration(ex.target_duration_seconds_min)}–${formatDuration(ex.target_duration_seconds_max)}`
-    );
-  }
-  if (ex.target_distance_meters_min != null) {
-    parts.push(
-      ex.target_distance_meters_min === ex.target_distance_meters_max
-        ? formatDistance(ex.target_distance_meters_min)
-        : `${formatDistance(ex.target_distance_meters_min)}–${formatDistance(ex.target_distance_meters_max)}`
-    );
-  }
-  return parts.join(' · ');
-}
+// The same line as in the workout: "3 sets · 8–12 reps", in the language of the app.
+const targetLine = (ex) => formatPlannedHint(
+  Object.fromEntries(Object.entries(ex).map(([key, value]) => [key.replace('target_', 'planned_'), value]))
+);
 
 export default function TemplateDetailPage() {
   const { id } = useParams();

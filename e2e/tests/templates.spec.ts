@@ -45,4 +45,22 @@ test.describe('templates', () => {
     await expect(page.getByText(templateName)).toHaveCount(0);
     expect((await api.listTemplates()).some((t) => t.name === templateName)).toBe(false);
   });
+
+  test('a missing maximum time is explained, and the targets are shown in Italian', async ({ app: page, api }, testInfo) => {
+    void api;
+    await page.goto('/templates/new');
+    await page.getByLabel('Nome della scheda').fill(testName('Core'));
+    await page.getByRole('button', { name: 'Aggiungi esercizio' }).tap();
+    await page.getByLabel('Cerca esercizi').fill('Plank');
+    await page.getByRole('button', { name: /^Plank/ }).first().tap();
+    await page.getByPlaceholder('sec').first().fill('45');
+    await page.getByRole('button', { name: 'Crea scheda' }).tap();
+    await expect(page.getByText('Durata: servono minimo e massimo')).toBeVisible();
+    await snap(page, testInfo, 'template-missing-maximum');
+
+    await page.getByPlaceholder('sec').last().fill('60');
+    await page.getByRole('button', { name: 'Crea scheda' }).tap();
+    await expect(page).toHaveURL(/\/templates\/\d+$/);
+    await expect(page.getByText(/^3 serie · /)).toBeVisible();
+  });
 });

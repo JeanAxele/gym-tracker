@@ -176,6 +176,68 @@ def test_boxing_and_stretching(text, name, count, seconds):
     assert result.intents[0].duration_seconds == seconds
 
 
+@pytest.mark.parametrize(
+    "word,value",
+    [("centotto", 108), ("centottanta", 180), ("centottantacinque", 185), ("centoottanta", 180),
+     ("duecento", 200), ("duecentoventi", 220), ("trecentocinque", 305), ("cento", 100)],
+)
+def test_numbers_above_one_hundred(word, value):
+    assert italian_number(word) == value
+
+
+@pytest.mark.parametrize("text", ["panca 10 a 62 virgola 5", "panca dieci a sessantadue punto cinque"])
+def test_spoken_decimal_separator(text):
+    assert rules.interpret(text, ctx()).intents[0].weight_kg == Decimal("62.5")
+
+
+@pytest.mark.parametrize(
+    "text,kinds,reps,weight",
+    [
+        ("aggiungi panca 3 serie da 10 a 60 chili", ["record_set"] * 3, 10, "60"),
+        ("aggiungi stacco 2 serie da 5 a 100", ["add_exercise"] + ["record_set"] * 2, 5, "100"),
+        ("aggiungi una serie da 8 a 70", ["record_set"], 8, "70"),
+        ("panca 60 chili 3 serie da 10", ["record_set"] * 3, 10, "60"),
+        ("un'altra serie da 10 a 60", ["record_set"], 10, "60"),
+        ("panca 60 kg 3x10", ["record_set"] * 3, 10, "60"),
+        ("con 60 chili 10 ripetizioni", ["record_set"], 10, "60"),
+    ],
+)
+def test_add_with_sets_and_weight_said_first(text, kinds, reps, weight):
+    result = rules.interpret(text, ctx())
+    assert result.status == "ready", result.message
+    assert types(result) == kinds
+    assert (result.intents[-1].reps, result.intents[-1].weight_kg) == (reps, Decimal(weight))
+
+
+@pytest.mark.parametrize("text", ["aggiungi una serie", "aggiungi un'altra serie", "add another set"])
+def test_adding_a_set_repeats_the_last_one(text):
+    result = rules.interpret(text, ctx())
+    assert types(result) == ["record_set"]
+    assert result.intents[0].use_last_reps and result.intents[0].use_last_weight
+
+
+@pytest.mark.parametrize(
+    "text", ["stesso peso 8 ripetizioni", "con lo stesso peso 8", "stesso peso per 8", "same weight 8 reps"]
+)
+def test_same_weight_said_before_the_reps(text):
+    result = rules.interpret(text, ctx())
+    assert types(result) == ["record_set"]
+    assert result.intents[0].reps == 8
+    assert result.intents[0].use_last_weight and not result.intents[0].use_last_reps
+
+
+def test_a_missing_exercise_is_named_without_its_numbers():
+    """The app offers to create it with exactly this name."""
+    assert rules.interpret("aggiungi hip thrust 3 serie da 10 a 80", ctx()).exercise == "hip thrust"
+    assert rules.interpret("aggiungi panca 45 gradi", ctx()).exercise == "panca 45 gradi"
+    # Units but no exercise: not understood, never an exercise called "5 kg".
+    assert rules.interpret("aggiungi 5 chili", ctx()) is None
+
+
+def test_finished_the_workout_said_as_a_sentence():
+    assert types(rules.interpret("ho finito l'allenamento", ctx())) == ["finish_session"]
+
+
 def test_sets_by_reps_without_units_is_never_guessed():
     assert rules.interpret("squat 4 per 8", ctx(session=("Back Squat",))) is None
 

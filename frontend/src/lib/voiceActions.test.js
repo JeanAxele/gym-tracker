@@ -15,6 +15,9 @@ describe('voice actions', () => {
     expect(normalizeAction('ventotto ripetizioni')).toBe('28 reps');
     expect(normalizeAction('62,5 chili')).toBe('62.5 kg');
     expect(normalizeAction('sessanta chili e mezzo')).toBe('60.5');
+    expect(normalizeAction('centotto chili')).toBe('108 kg');
+    expect(normalizeAction('centottanta chili')).toBe('180 kg');
+    expect(normalizeAction('duecentoventi chili')).toBe('220 kg');
   });
 
   it('starts workouts and templates', () => table([

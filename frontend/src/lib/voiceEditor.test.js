@@ -44,6 +44,14 @@ function setup(blocks, { currentId = null, history = [], rest = {}, rounds = nul
 }
 
 describe('voice actions on the open workout', () => {
+  it('knows the exercise being done, but never guesses one', () => {
+    const blocks = [block(1, bench, [row({}, false)]), block(2, incline, [row({}, false)])];
+    expect(setup(blocks).actions.currentName()).toBeNull();
+    expect(setup(blocks, { currentId: 2 }).actions.currentName()).toBe('Incline Dumbbell Press');
+    expect(setup([block(1, bench, [row({ reps: 8 })]), blocks[1]]).actions.currentName()).toBe('Bench Press');
+    expect(setup([]).actions.currentName()).toBeNull();
+  });
+
   it('corrects the last set, or the one named, and can go back', async () => {
     const first = row({ reps: 10, weight_kg: 60 });
     const last = row({ reps: 10, weight_kg: 60 });
