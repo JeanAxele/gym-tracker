@@ -69,7 +69,11 @@ const blankToUndefined = (value) =>
 
 const optionalPositiveInt = z.preprocess(
   blankToUndefined,
-  z.coerce.number().int().gt(0).optional()
+  z.coerce
+    .number({ invalid_type_error: t('Must be a whole number') })
+    .int(t('Must be a whole number'))
+    .gt(0, t('Must be > 0'))
+    .optional()
 );
 
 export const sessionMetaSchema = z.object({
@@ -100,8 +104,9 @@ export const templateExerciseSchema = z
       blankToUndefined,
       z.coerce
         .number({ invalid_type_error: t('Required') })
-        .int()
+        .int(t('Must be a whole number'))
         .gt(0, t('Must be > 0'))
+        .lte(99, t('Must be 99 or less'))
     ),
     target_reps_min: optionalPositiveInt,
     target_reps_max: optionalPositiveInt,

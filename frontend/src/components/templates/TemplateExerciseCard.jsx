@@ -22,6 +22,8 @@ export default function TemplateExerciseCard({
   ];
   const durationMin = useDurationDraft(...target('target_duration_seconds_min'));
   const durationMax = useDurationDraft(...target('target_duration_seconds_max'));
+  const durationError = errors?.target_duration_seconds_min?.message
+    || errors?.target_duration_seconds_max?.message;
   const kmMin = useKmDraft(...target('target_distance_meters_min'));
   const kmMax = useKmDraft(...target('target_distance_meters_max'));
 
@@ -123,12 +125,10 @@ export default function TemplateExerciseCard({
                 onBlur={durationMax.settle}
               />
             </div>
-            {errors?.target_duration_seconds_min?.message && (
-              <p className="text-sm font-medium text-destructive">
-                {errors.target_duration_seconds_min.message}
-              </p>
-            )}
           </div>
+          {durationError && (
+            <p role="alert" className="col-span-2 text-sm font-medium text-destructive">{durationError}</p>
+          )}
         </div>
       ) : null}
 

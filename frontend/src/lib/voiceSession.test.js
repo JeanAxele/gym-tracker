@@ -211,6 +211,63 @@ describe('voice session', () => {
     expect(ctx.executed).toHaveLength(1);
   });
 
+  describe('a set without the name of the exercise, with more exercises in the workout', () => {
+    const which = (extra = {}) => ({
+      status: 'needs_clarification',
+      reason: 'workout_exercise',
+      candidates: [
+        { id: 55, exercise_name: 'Bench Press' },
+        { id: 56, exercise_name: 'Deadlift' },
+        { id: 57, exercise_name: 'Plank' },
+        { id: 58, exercise_name: 'Back Squat' },
+      ],
+      commands: [],
+      ...extra,
+    });
+    const doing = (name) => ({ currentName: () => name });
+
+    it('goes to the exercise being done, and says which one', async () => {
+      const ctx = setup({
+        actions: { ...doing('Back Squat'), run: async () => null },
+        interpret: [which(), ready(benchSet({ exercise_query: undefined, workout_exercise_id: 58 }))],
+      });
+      await ctx.session.handleTranscript('10 a 60');
+      expect(ctx.api.interpret.mock.calls[1][0]).toMatchObject({ text: '10 a 60', focus_workout_exercise_id: 58 });
+      expect(ctx.spoken).toEqual(['Squat. Serie registrata: 10 ripetizioni a 60 chili.']);
+    });
+
+    it('asks when nothing was done yet, then keeps the whole sentence', async () => {
+      const set = benchSet({ exercise_query: undefined, workout_exercise_id: 56 });
+      const ctx = setup({
+        actions: { ...doing(null), run: async () => null },
+        interpret: [which(), ready(set, set, set)],
+      });
+      await ctx.session.handleTranscript('3 serie da 10 a 60');
+      expect(ctx.spoken.at(-1)).toContain('Quale?');
+      await ctx.session.handleTranscript('due');
+      expect(ctx.api.interpret.mock.calls[1][0]).toMatchObject({ text: '3 serie da 10 a 60', focus_workout_exercise_id: 56 });
+      expect(ctx.session.snapshot().plan).toEqual({ name: 'Deadlift', done: 0, total: 3 });
+    });
+
+    it('still asks when the sentence names an exercise that is there twice', async () => {
+      const ctx = setup({
+        actions: { ...doing('Back Squat'), run: async () => null },
+        interpret: [which({ commands: [{ type: 'record_set', payload: benchSet() }] })],
+      });
+      await ctx.session.handleTranscript('panca 10 a 60');
+      expect(ctx.api.interpret).toHaveBeenCalledTimes(1);
+      expect(ctx.spoken.at(-1)).toContain('Quale?');
+    });
+  });
+
+  it('says in Italian why there is nothing to copy', async () => {
+    const ctx = setup({
+      interpret: [{ status: 'needs_clarification', reason: 'validation', message: 'No recorded set to copy from', commands: [] }],
+    });
+    await ctx.session.handleTranscript('altra serie');
+    expect(ctx.spoken).toEqual(['Nessuna serie da copiare.']);
+  });
+
   it('"fine serie" without a plan repeats the last set via the assistant', async () => {
     const ctx = setup({
       interpret: [

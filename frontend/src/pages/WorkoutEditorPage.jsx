@@ -387,6 +387,7 @@ export default function WorkoutEditorPage() {
     try {
       const created = await addWorkoutExercise(id, exercise);
       const next = [...blocksRef.current, ...buildBlocks({ exercises: [created] }, weights)];
+      currentExercise.current = created.id; // "10 a 60" by voice goes here
       blocksRef.current = next;
       setBlocks(next);
       void fetchLastWeights([exercise.id])
