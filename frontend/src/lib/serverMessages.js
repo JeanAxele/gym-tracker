@@ -44,6 +44,7 @@ const EXACT = {
   'No matching workout exercise': 'L’esercizio non è in questo allenamento.',
   'Internal server error': 'Errore del server. Riprova.',
   'Validation error': 'Dati non validi.',
+  'Text contains invalid characters': 'Il testo contiene caratteri non validi.',
   'Resource not found': 'Non trovato.',
   'Network Error': 'Server non raggiungibile.',
   'Log set': 'Registra serie',

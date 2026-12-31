@@ -102,3 +102,14 @@ def test_two_accounts_differing_only_by_case_stay_both_reachable(client, db):
     # Typed with other capitals, the password tells which one it is.
     assert who(login(lower.upper(), "another-pass-1")) == upper
     err(login(upper, "wrong-password"), 401)
+
+
+def test_half_surrogate_is_refused_not_a_server_error(client, user_a):
+    """A lone "\\ud800" is valid JSON but not text: it can be neither stored nor sent back."""
+    h = {**user_a["headers"], "Content-Type": "application/json"}
+    for path, body in [
+        ("/api/workouts", r'{"name": "\ud800"}'),
+        ("/api/exercises", r'{"name": "x\ud800", "primary_tracking_type": "reps"}'),
+        ("/api/auth/login", r'{"email": "a@b.it", "password": "\ud800"}'),
+    ]:
+        err(client.post(path, content=body, headers=h), 422)

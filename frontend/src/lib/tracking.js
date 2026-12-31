@@ -48,10 +48,17 @@ export function isArchivedExercise(exercise) {
   return exercise?.is_active === false;
 }
 
-// Same limits as the backend. Checked here because a value the server rejects would
+// The value that makes it a set was deleted after logging it (`filled`, see the editor).
+// The server keeps the old one, so say it instead of quietly showing it again later.
+export function isEmptiedSet(row, tracking) {
+  return Boolean(row.set_id && row.filled) && !hasPrimaryValue(row, tracking.primary);
+}
+
+// Same limits as the backend, or stricter. Checked here because a value the server rejects would
 // be accepted locally and then block the sync of the whole workout.
 export function setRowError(row, tracking) {
   const has = (value) => value !== '' && value != null;
+  if (isEmptiedSet(row, tracking)) return t('Enter a value or delete the set.');
   if (showsField(tracking, 'reps') && has(row.reps)) {
     const reps = Number(row.reps);
     if (!Number.isInteger(reps) || reps < 1 || reps > 9999) {
@@ -61,6 +68,12 @@ export function setRowError(row, tracking) {
   if (showsField(tracking, 'duration') && has(row.duration_seconds)
       && !Number.isInteger(Number(row.duration_seconds))) {
     return t('Time must be in whole seconds.');
+  }
+  if (showsField(tracking, 'duration') && Number(row.duration_seconds) > 86400) {
+    return t('Time must be 24 hours or less.');
+  }
+  if (showsField(tracking, 'distance') && Number(row.distance_meters) > 1000000) {
+    return t('Distance must be 1000 km or less.');
   }
   if (has(row.weight_kg)) {
     const weight = Number(row.weight_kg);
@@ -169,6 +182,17 @@ export function rowsForWorkoutExercise(we, lastWeightKg) {
     emptyDraftRow(we.exercise, we, lastWeightKg)
   );
   return [...recorded, ...drafts];
+}
+
+/** What would be lost by finishing now, or null. `items`: [{ exercise, rows }]. */
+export function finishWarningText(items) {
+  const rows = items.flatMap(({ exercise, rows: list }) =>
+    list.map((row) => ({ row, primary: trackingOf(exercise).primary }))
+  );
+  const missing = rows.filter(({ row, primary }) => !row.set_id && hasPrimaryValue(row, primary)).length;
+  if (missing === 1) return t('1 planned set has no check mark and will not be saved.');
+  if (missing) return t('{n} planned sets have no check mark and will not be saved.', { n: missing });
+  return rows.some(({ row }) => row.set_id) ? null : t('You have not logged any sets.');
 }
 
 function rangeText(min, max, format) {

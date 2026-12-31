@@ -18,10 +18,11 @@ import { localId } from '@/offline/workoutStore.js';
 import { createExercise, getLastWeights, listExercises } from '@/api/exercises.js';
 import { saveSet, deleteSet } from '@/api/sets.js';
 import useAsync from '@/hooks/useAsync.js';
-import { toDateInputValue } from '@/utils/format.js';
+import { isWorkoutDate, toDateInputValue } from '@/utils/format.js';
 import {
   emptyDraftRow,
   exerciseDisplayName,
+  finishWarningText,
   hasPrimaryValue,
   lastWeightMap,
   setRowError,
@@ -31,12 +32,12 @@ import {
   trackingOf,
 } from '@/lib/tracking.js';
 import PageContainer from '@/components/ui/PageContainer.jsx';
-import Modal from '@/components/ui/Modal.jsx';
 import { exerciseNameLabel } from '@/lib/exerciseNames.js';
 import { loadRoundConfig } from '@/lib/rounds.js';
 import { voiceHelp } from '@/lib/voiceHelp.js';
 import StatusView from '@/components/ui/StatusView.jsx';
 import AppButton from '@/components/ui/AppButton.jsx';
+import FinishWarning from '@/components/workouts/FinishWarning.jsx';
 import WorkoutForm from '@/components/workouts/WorkoutForm.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import VoiceAssistantSheet from '@/components/assistant/VoiceAssistantSheet.jsx';
@@ -360,6 +361,10 @@ export default function WorkoutEditorPage() {
       setServerError(t('Date is required'));
       return false;
     }
+    if (!isWorkoutDate(date)) {
+      setServerError(t('Invalid date: check the year'));
+      return false;
+    }
     setServerError(null);
     if (trimmed === workout.name && date === toDateInputValue(workout.date)) return true;
     try {
@@ -452,7 +457,8 @@ export default function WorkoutEditorPage() {
       rows: block.rows.map((row, index) => {
         if (index !== setIndex) return row;
         touchedRows.current.add(row.clientKey);
-        return { ...row, ...patch };
+        const filled = row.filled || hasPrimaryValue(row, trackingOf(block.exercise).primary);
+        return { ...row, ...patch, filled };
       }),
     }));
     return handleRowCommit(workoutExerciseId, setIndex);
@@ -604,16 +610,9 @@ export default function WorkoutEditorPage() {
     const metaOk = await handleMetaBlur();
     if (!metaOk) return;
     if (!confirmed) {
-      const rows = blocksRef.current.flatMap((block) =>
-        block.rows.map((row) => ({ row, primary: trackingOf(block.exercise).primary }))
-      );
-      const missing = rows.filter(({ row, primary }) => !row.set_id && hasPrimaryValue(row, primary)).length;
-      if (missing || !rows.some(({ row }) => row.set_id)) {
-        setFinishWarning(
-          missing === 0 ? t('You have not logged any sets.')
-            : missing === 1 ? t('1 planned set has no check mark and will not be saved.')
-              : t('{n} planned sets have no check mark and will not be saved.', { n: missing })
-        );
+      const warning = finishWarningText(blocksRef.current);
+      if (warning) {
+        setFinishWarning(warning);
         return;
       }
     }
@@ -753,17 +752,11 @@ export default function WorkoutEditorPage() {
             serverError={serverError}
           />
           {isActive && <RestTimerBar rest={rest} />}
-          <Modal open={Boolean(finishWarning)} title={t('Finish the workout?')} onClose={() => setFinishWarning(null)}>
-            <div className="flex flex-col gap-3 p-4">
-              <p className="text-sm">{finishWarning}</p>
-              <AppButton type="button" block size="lg" onClick={() => setFinishWarning(null)}>
-                {t('Back to the workout')}
-              </AppButton>
-              <AppButton type="button" block variant="outline" onClick={() => handleFinish({ confirmed: true })}>
-                {t('Finish anyway')}
-              </AppButton>
-            </div>
-          </Modal>
+          <FinishWarning
+            text={finishWarning}
+            onBack={() => setFinishWarning(null)}
+            onConfirm={() => handleFinish({ confirmed: true })}
+          />
           <SaveAsTemplateDialog
             open={saveOpen}
             workoutId={id}

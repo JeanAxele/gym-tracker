@@ -1,5 +1,6 @@
 import { t } from '@/lib/i18n.js';
 import { z } from 'zod';
+import { isWorkoutDate } from '@/utils/format.js';
 
 /**
  * Schemi Zod condivisi dai form di autenticazione.
@@ -82,7 +83,8 @@ export const sessionMetaSchema = z.object({
     .trim()
     .min(1, t('Workout name is required'))
     .max(120, t('Name must be 120 characters or fewer')),
-  date: z.string().min(1, t('Date is required')),
+  date: z.string().min(1, t('Date is required'))
+    .refine((value) => !value || isWorkoutDate(value), t('Invalid date: check the year')),
 });
 
 export const templateNameSchema = z.object({

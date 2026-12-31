@@ -226,6 +226,20 @@ def test_same_weight_said_before_the_reps(text):
     assert result.intents[0].use_last_weight and not result.intents[0].use_last_reps
 
 
+@pytest.mark.parametrize(
+    "text,count,reps",
+    [
+        ("panca 10 a corpo libero", 1, 10),
+        ("10 ripetizioni a corpo libero", 1, 10),
+        ("panca 3 serie da 8 senza peso", 3, 8),
+        ("bench press 12 reps bodyweight", 1, 12),
+    ],
+)
+def test_reps_without_a_load(text, count, reps):
+    sets = RuleBasedProvider().interpret(text, ctx()).intents
+    assert [(s.type, s.reps, s.weight_kg) for s in sets] == [("record_set", reps, None)] * count
+
+
 def test_a_missing_exercise_is_named_without_its_numbers():
     """The app offers to create it with exactly this name."""
     assert rules.interpret("aggiungi hip thrust 3 serie da 10 a 80", ctx()).exercise == "hip thrust"
