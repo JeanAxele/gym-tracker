@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { templateSchema } from './validators.js';
+import { sessionMetaSchema, templateSchema } from './validators.js';
 
 const messages = (targets) => {
   const result = templateSchema.safeParse({
@@ -26,5 +26,17 @@ describe('template targets', () => {
   it('stops a typing mistake that would open thousands of rows', () => {
     expect(messages({ target_sets: '99' })).toEqual([]);
     expect(messages({ target_sets: '3000' })).toEqual(['Must be 99 or less']);
+  });
+});
+
+describe('workout date', () => {
+  const error = (date) => sessionMetaSchema.safeParse({ name: 'Push', date }).error?.issues.map((i) => i.message);
+
+  it('refuses the years nobody means, before they reach the sync', () => {
+    expect(error('2026-12-31')).toBeUndefined();
+    expect(error('')).toEqual(['Date is required']);
+    for (const date of ['0026-12-31', '20261-12-31', '2026-02-30']) {
+      expect(error(date), date).toEqual(['Invalid date: check the year']);
+    }
   });
 });

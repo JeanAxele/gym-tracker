@@ -12,6 +12,7 @@ import {
   isArchivedExercise,
   lastWeightMap,
   recordedRowFromSet,
+  finishWarningText,
   setRowError,
   rowsForWorkoutExercise,
   setWritePayload,
@@ -115,6 +116,31 @@ describe('payloads and conversions', () => {
       expect(setRowError(row, tracking), JSON.stringify(row)).toBeNull();
     }
     expect(setRowError({ duration_seconds: 1.5 }, trackingOf(durationExercise))).toBeTruthy();
+  });
+
+  it('flags a time or a distance that can only be a typing mistake', () => {
+    const time = trackingOf(durationExercise);
+    const far = { primary: 'distance', secondaries: [] };
+    expect(setRowError({ duration_seconds: 86400 }, time)).toBeNull();
+    expect(setRowError({ duration_seconds: 86401 }, time)).toBeTruthy();
+    expect(setRowError({ distance_meters: 1000000 }, far)).toBeNull();
+    expect(setRowError({ distance_meters: 1000001 }, far)).toBeTruthy();
+  });
+
+  it('flags a logged set whose reps were deleted, not old sets saved without them', () => {
+    const tracking = trackingOf(repsExercise);
+    expect(setRowError({ set_id: 1, filled: true, reps: '', weight_kg: 60 }, tracking)).toBeTruthy();
+    expect(setRowError({ set_id: 1, reps: '', weight_kg: 60 }, tracking)).toBeNull();
+    expect(setRowError({ filled: true, reps: '' }, tracking)).toBeNull();
+  });
+
+  it('tells what finishing now would lose', () => {
+    const block = (...rows) => [{ exercise: repsExercise, rows }];
+    expect(finishWarningText([])).toBe('You have not logged any sets.');
+    expect(finishWarningText(block({ reps: '' }))).toBe('You have not logged any sets.');
+    expect(finishWarningText(block({ set_id: 1, reps: 8 }, { reps: 8 }))).toMatch(/^1 planned set/);
+    expect(finishWarningText(block({ reps: 8 }, { reps: 8 }))).toMatch(/^2 planned sets/);
+    expect(finishWarningText(block({ set_id: 1, reps: 8 }, { reps: '' }))).toBeNull();
   });
 
   it('converts duration parts to seconds and distance km to meters', () => {
