@@ -50,6 +50,7 @@ and the HTML report goes to `playwright-report/`.
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
 | `voice-mode.spec.ts`      | Voice plan, log, undo, ignored chatter, finish; losing signal turns voice off              |
 | `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap; exercise added with its sets, sets without a name |
+| `session-edges.spec.ts`   | Warning when finishing from the detail page, impossible time and year, emptied reps, template name ready at once |
 | `language.spec.ts`        | English by default, Italian by choice, voice language kept apart                           |
 | `manual-comfort.spec.ts`  | Weight buttons, unusual weight warning, a rest for each exercise                          |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |

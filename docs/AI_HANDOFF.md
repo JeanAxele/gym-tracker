@@ -5,7 +5,7 @@
 > *actually implemented today*, the *locked* domain decisions that must not be re-litigated, the known
 > technical debt, and the exact next task.
 >
-> **Branch:** `main` · **Last verified:** 2026-12-30 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
+> **Branch:** `main` · **Last verified:** 2026-12-31 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
 >
 > **Project state:** **Phase 1 — Alembic Foundation: COMPLETED** (§2.9) ·
 > **Phase 2 — Exercise Domain: COMPLETED** (§2.10) ·
@@ -122,7 +122,7 @@ Hard rules already followed by the codebase:
 
 # 2. CURRENT IMPLEMENTATION STATE
 
-> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-30**.
+> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-31**.
 > §2.9–§2.15 are the delivery records of each phase and describe the state at that time.
 > **Planned functionality is marked explicitly and is NOT implemented.**
 
@@ -315,7 +315,12 @@ Working features:
   Sets, finish) is written to the local store and synced (§2.18). Client-side planned
   draft rows are created from `planned_*` and are **not** persisted until the user
   taps the check mark or changes a value. Finishing with unlogged planned Sets, or
-  with no Sets at all, asks for confirmation. Plus starts an active Session.
+  with no Sets at all, asks for confirmation (`finishWarningText` in `lib/tracking.js`,
+  `FinishWarning`; the detail page uses the same). Plus starts an active Session.
+- **Local limits** (`setRowError` in `lib/tracking.js`, `isWorkoutDate` in `utils/format.js`): 9999 reps,
+  24 h, 1000 km, weight below 10000 kg, years 1970–2100. They are as strict as the backend or stricter,
+  because a value the server refuses would block the sync of the whole workout. A logged Set whose
+  primary value is deleted shows an error and keeps the old value until it is corrected or deleted.
 - **Workout detail**: tracking-aware set lines (`weight_kg`, duration, distance),
   planned hints, totals and volume, "New record" badge, Finish Workout, Save as My Template.
 - **Templates**: list (global vs My Templates), start, personalize, personal
@@ -1090,8 +1095,8 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Rule-based interpreter** (`app/assistant/rules.py`, `HybridProvider` = default `get_provider()`):
   common IT/EN gym phrases are parsed locally (no OpenAI call, no key needed): multi-set, single set,
   weight first ("panca 60 chili 3 serie da 10"), reps-only, duration, distance, "altra serie", "stesso peso",
-  "± N kg", "aggiungi X" also with its sets, "fine allenamento". Italian numbers in words up to 999.
-  At most 7 sets per phrase (`MAX_SETS_PER_PHRASE`).
+  "± N kg", "aggiungi X" also with its sets, "a corpo libero" / "senza peso",
+  "fine allenamento". Italian numbers in words up to 999. At most 7 sets per phrase (`MAX_SETS_PER_PHRASE`).
   Italian names map to catalog names via `ALIASES` (only if present in the user's catalog). Anything
   unsure → `None` → LLM if `OPENAI_API_KEY` is set, else `unknown` ("Comando non riconosciuto").
   Never emits deletes or ids. Tests: `tests/test_assistant_rules.py`.

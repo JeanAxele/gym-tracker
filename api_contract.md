@@ -21,7 +21,7 @@ Errors use the same envelope with `success: false`, `data: null` and a message i
 | 401 | Wrong credentials, missing or expired token |
 | 404 | Not found, or owned by another user (never 403) |
 | 409 | Conflict: email, exercise, synonym or template name already used, or a sync conflict |
-| 422 | Validation error. Request-schema errors also include a `details` array (`NaN` and `Infinity` are echoed as strings). A number beyond the database range, such as a huge id in the URL, gives `Value out of range` |
+| 422 | Validation error. Request-schema errors also include a `details` array (`NaN` and `Infinity` are echoed as strings). A number beyond the database range, such as a huge id in the URL, gives `Value out of range`. Text that is not valid Unicode, such as a lone `\ud800`, is also a 422 |
 | 429 | Too many `/assistant/interpret` calls (default 20 per minute per user) |
 
 ## Auth
@@ -74,8 +74,9 @@ There is no `POST /sets` and no `PUT /sets/{id}`.
 
 Set fields, all optional except the primary metric of the exercise:
 
-- `reps`, `duration_seconds`, `distance_meters`: integers greater than 0.
-- `weight_kg`: 0 or more, at most 2 decimals. 0 is different from `null`.
+- `reps`, `duration_seconds`, `distance_meters`: integers greater than 0. The app stops at 9999 reps,
+  24 hours and 1000 km; the API does not.
+- `weight_kg`: 0 or more, below 10000, at most 2 decimals. 0 is different from `null`.
 - `rpe`: 0–10 in steps of 0.5. `rir`: 0–5, where 5 means "5+".
 - `set_type`: `warmup`, `working` (default) or `dropset`.
 - `order_index`: position, defaults to the end.

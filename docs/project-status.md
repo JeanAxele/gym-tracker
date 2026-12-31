@@ -19,7 +19,9 @@ The planned roadmap (Phases 1–9, `AI_HANDOFF.md` §8) is complete. Later work 
 ### Frontend
 
 * Workout list, live editor and detail; templates; personal exercises
-* One-tap confirmation of planned sets, exercise reordering, warning before finishing with unlogged sets
+* One-tap confirmation of planned sets, exercise reordering
+* Warning before finishing with unlogged sets, from the editor and from the detail page
+* Impossible values (time, distance, weight, reps, year) are explained at once, so they never block the sync
 * Rest timer, and round timer for exercises measured in time
 * Last session, workout volume and personal records, also offline
 * Installable PWA: workouts can be created and edited offline, then synced
