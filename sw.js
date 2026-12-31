@@ -1,4 +1,4 @@
-const { cache, files } = {"cache":"gym-shell-c4dd9b0a27298a76","files":["/assets/index-BEJHbexA.css","/assets/index-BDqWtZ1S.js","/index.html","/manifest.webmanifest","/icon-192.png","/icon-512.png"]};
+const { cache, files } = {"cache":"gym-shell-2cc0ae8dc00326bb","files":["/assets/index-B_QBbtTs.css","/assets/index-DJpdFdHy.js","/index.html","/manifest.webmanifest","/icon-192.png","/icon-512.png"]};
 const precache = new Set(files);
 
 self.addEventListener('install', (event) => {
