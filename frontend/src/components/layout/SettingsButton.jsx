@@ -1,10 +1,11 @@
-// Settings: app language and the language spoken in voice mode.
+// Settings: app language, the language spoken in voice mode, and the training export.
 
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Settings } from 'lucide-react';
 import LanguageSelect, { selectClass } from '@/components/ui/LanguageSelect.jsx';
 import Modal from '@/components/ui/Modal.jsx';
+import ExportTokenSection from './ExportTokenSection.jsx';
 import { t } from '@/lib/i18n.js';
 import { preferredLocale } from '@/lib/speech.js';
 import { getAssistantLocale, setAssistantLocale } from '@/utils/storage.js';
@@ -44,6 +45,7 @@ export default function SettingsButton() {
           <p className="text-sm text-muted-foreground">
             {t('The language you speak in voice mode. It can differ from the app.')}
           </p>
+          <ExportTokenSection />
         </div>
       </Modal>, document.body)}
     </>

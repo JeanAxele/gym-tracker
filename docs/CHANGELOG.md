@@ -2,6 +2,9 @@
 
 ## 2026-12-31
 
+### Added
+- Export degli allenamenti in sola lettura (`GET /api/export/workouts`) con un token dedicato, da creare e revocare nelle Impostazioni. Nuova tabella `export_tokens` (migrazione `c4e8b7a15d20`), nessun dato esistente modificato.
+
 ### Fixed
 - "Fine allenamento" dalla pagina di dettaglio avvisa se mancano serie, come nell'editor.
 - Una serie già fatta con le ripetizioni cancellate viene segnalata (prima restava salvato il valore vecchio, senza dirlo).
