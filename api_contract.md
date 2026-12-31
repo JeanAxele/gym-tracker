@@ -107,6 +107,23 @@ Set fields, all optional except the primary metric of the exercise:
 - `execute` answers with `status` = `executed`, `needs_clarification` or `error`. Commands already
   run before a failure are listed in `executed` and are not rolled back.
 
+## Training export
+
+Read-only data for a report, opened by its own token instead of the account's.
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| GET | `/export/token` | JWT | `{ active, created_at }`, never the token |
+| POST | `/export/token` | JWT | 201. `{ active, created_at, token }`. The token is shown only here; creating a new one stops the old one |
+| DELETE | `/export/token` | JWT | Revokes it, idempotent |
+| GET | `/export/workouts` | Export token | `?from=YYYY-MM-DD&to=YYYY-MM-DD`, both included and optional. Defaults to the last 28 days |
+
+- The export token (`gte_...`) goes in `Authorization: Bearer`, never in the URL. It opens only
+  `GET /export/workouts`, and the login JWT does not open that endpoint. It has no expiry.
+- Answer: `{ from_date, to_date, workouts }`, oldest first. Each workout has `date`, `name`, `completed`,
+  `duration_minutes` (`null` when unknown or still active) and `exercises` with their recorded `sets`.
+  No email or ids.
+
 ## Health
 
 `GET /health` returns `{ status, env }`.

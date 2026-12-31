@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 BACKEND = pathlib.Path(__file__).resolve().parents[1]
-HEAD = "a7c1d52e9b34"
+HEAD = "c4e8b7a15d20"
 EXPECTED_TABLES = {
     "workout_sync_receipts",
     "alembic_version",
@@ -22,6 +22,7 @@ EXPECTED_TABLES = {
     "sets",
     "templates",
     "template_exercises",
+    "export_tokens",
 }
 
 
