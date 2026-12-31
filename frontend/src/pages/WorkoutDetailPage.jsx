@@ -19,14 +19,17 @@ import useAsync from '@/hooks/useAsync.js';
 import { formatDate } from '@/utils/format.js';
 import {
   exerciseDisplayName,
+  finishWarningText,
   formatPlannedHint,
   formatSetLine,
   isArchivedExercise,
+  rowsForWorkoutExercise,
 } from '@/lib/tracking.js';
 import PageContainer from '@/components/ui/PageContainer.jsx';
 import StatusView from '@/components/ui/StatusView.jsx';
 import AppButton, { buttonVariants } from '@/components/ui/AppButton.jsx';
 import Modal from '@/components/ui/Modal.jsx';
+import FinishWarning from '@/components/workouts/FinishWarning.jsx';
 import SaveAsTemplateDialog from '@/components/workouts/SaveAsTemplateDialog.jsx';
 import { cn } from '@/lib/utils.js';
 import useLocalHistory from '@/hooks/useLocalHistory.js';
@@ -97,6 +100,7 @@ export default function WorkoutDetailPage() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [finishWarning, setFinishWarning] = useState(null);
   const [actionError, setActionError] = useState(null);
 
   const handleDelete = async () => {
@@ -111,7 +115,12 @@ export default function WorkoutDetailPage() {
     }
   };
 
-  const handleFinish = async () => {
+  const handleFinish = async ({ confirmed = false } = {}) => {
+    const warning = confirmed ? null : finishWarningText(
+      workout.exercises.map((item) => ({ exercise: item.exercise, rows: rowsForWorkoutExercise(item) }))
+    );
+    setFinishWarning(warning);
+    if (warning) return;
     setFinishing(true);
     setActionError(null);
     try {
@@ -190,7 +199,7 @@ export default function WorkoutDetailPage() {
           )}
 
           {isActive && (
-            <AppButton block size="lg" loading={finishing} onClick={handleFinish}>
+            <AppButton block size="lg" loading={finishing} onClick={() => handleFinish()}>
               <Check className="h-4 w-4" aria-hidden="true" />
               {finishing ? t('Finishing…') : t('Finish Workout')}
             </AppButton>
@@ -237,6 +246,12 @@ export default function WorkoutDetailPage() {
           )}
         </>
       )}
+
+      <FinishWarning
+        text={finishWarning}
+        onBack={() => setFinishWarning(null)}
+        onConfirm={() => handleFinish({ confirmed: true })}
+      />
 
       <Modal
         open={confirmOpen}

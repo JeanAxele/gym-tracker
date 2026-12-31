@@ -218,9 +218,14 @@ def normalize_utterance(text: str) -> str:
     return _join_split_measures(" ".join(out))
 
 
+_NO_LOAD = "a corpo libero|corpo libero|senza peso|senza pesi|(?:at |with )?(?:my )?bodyweight|no weight"
+
+
 def _join_split_measures(s: str) -> str:
     """One measure said in two parts: "1 min e mezzo" → "90 sec", "2 kg e mezzo" → "2.5 kg"."""
     s = re.sub(r"\b(\d+) (?:virgola|punto|point) (\d{1,2})\b", r"\1.\2", s)  # "62 virgola 5"
+    # "trazioni 10 a corpo libero": no load, so the number can only be the reps
+    s = re.sub(rf"\b(\d+)(?: reps)? (?:{_NO_LOAD})$", r"\1 reps", s)
     s = re.sub(r"\bmezzo min\b", "30 sec", s)
     s = re.sub(r"\b(\d+) (kg|km) e mezzo\b", r"\1.5 \2", s)
     s = re.sub(r"\b(\d+) min e mezzo\b", lambda m: f"{int(m[1]) * 60 + 30} sec", s)

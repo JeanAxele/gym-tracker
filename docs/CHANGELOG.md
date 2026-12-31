@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-31
+
+### Fixed
+- "Fine allenamento" dalla pagina di dettaglio avvisa se mancano serie, come nell'editor.
+- Una serie già fatta con le ripetizioni cancellate viene segnalata (prima restava salvato il valore vecchio, senza dirlo).
+- Un tempo oltre 24 ore, una distanza oltre 1000 km o un anno sbagliato vengono spiegati subito e non bloccano più la sincronizzazione.
+- "Salva come scheda": il nome è pronto all'apertura e non sovrascrive più quello che scrivi.
+- Voce: capiti "a corpo libero" e "senza peso".
+- Un testo con caratteri non validi dà 422 invece di 500.
+
+### Tests
+- `e2e/tests/session-edges.spec.ts` (5 test) e nuovi casi pytest e Vitest.
+
+Report: [docs/reports/2026-12-31-0405.md](reports/2026-12-31-0405.md)
+
 ## 2026-12-30
 
 ### Fixed

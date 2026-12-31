@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Check, Minus, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { useDurationDraft, useKmDraft } from '@/hooks/useMetricDraft.js';
-import { hasPrimaryValue, isUnusualWeight, setRowError, showsField, stepWeight } from '@/lib/tracking.js';
+import { hasPrimaryValue, isEmptiedSet, isUnusualWeight, setRowError, showsField, stepWeight } from '@/lib/tracking.js';
 
 const fieldClass =
           'h-11 w-full min-w-[3.25rem] rounded-lg border bg-background px-2 text-center text-base text-foreground ' +
@@ -184,7 +184,7 @@ export default function SetRow({
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      {error && (
+      {error && !(editing && isEmptiedSet(row, tracking)) && ( // empty while retyping is fine
         <p role="alert" className="pl-7 text-xs font-medium text-destructive">
           {error} {t('Not saved.')}
         </p>

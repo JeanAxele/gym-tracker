@@ -13,6 +13,13 @@ function calendarDateParts(value) {
   return parts.slice(1);
 }
 
+// "26" typed as the year is 0026, and Chrome accepts years of six digits, which the
+// server refuses: the workout would never sync.
+export function isWorkoutDate(value) {
+  const year = Number(calendarDateParts(value)?.[0]);
+  return year >= 1970 && year <= 2100;
+}
+
 export function formatDate(value) {
   // Italian-friendly numeric format (dd/MM/yyyy), e.g. 19/06/2026.
   // Note: native <input type="date"> stays browser-locale driven on purpose.
