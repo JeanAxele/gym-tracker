@@ -30,7 +30,7 @@ from pydantic import (
     StringConstraints,
 )
 
-from app.core.utc import serialize_utc
+from app.core.utc import InputDate, serialize_utc
 from app.exercises.models import TrackingType
 from app.workouts.models import SetType
 
@@ -291,7 +291,7 @@ class WorkoutCreate(BaseModel):
     """Payload to create a workout (optionally with nested exercises and sets)."""
 
     name: NameIn
-    date: Optional[_date] = Field(
+    date: Optional[InputDate] = Field(
         default=None,
         description="Workout date (YYYY-MM-DD). Defaults to today server-side.",
     )
@@ -308,7 +308,7 @@ class WorkoutUpdate(BaseModel):
     """
 
     name: NameIn
-    date: Optional[_date] = None
+    date: Optional[InputDate] = None
     exercises: list[WorkoutExerciseIn] = Field(default_factory=list)
 
 
@@ -316,7 +316,7 @@ class WorkoutPatch(BaseModel):
     """Scalar-only Session update. Does not touch children or clocks."""
 
     name: Optional[NameIn] = None
-    date: Optional[_date] = None
+    date: Optional[InputDate] = None
 
 
 class WorkoutSummary(BaseModel):

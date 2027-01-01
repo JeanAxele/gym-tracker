@@ -1,5 +1,5 @@
 import { test, expect, snap } from '../fixtures';
-import { addExercise, startWorkout, waitForSyncIdle } from '../helpers/app';
+import { addExercise, goOffline, startWorkout, waitForSyncIdle } from '../helpers/app';
 import { testName } from '../helpers/env';
 
 test.describe('exercise picker', () => {
@@ -45,5 +45,20 @@ test.describe('exercise picker', () => {
       expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(40);
       expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(30);
     }
+  });
+
+  test('an exercise just created can be picked again with no signal', async ({ app: page, context }) => {
+    await waitForSyncIdle(page);
+    await startWorkout(page, testName('Created'));
+    const exercise = testName('Hip thrust');
+    await page.getByRole('button', { name: 'Aggiungi esercizio' }).tap();
+    await page.getByRole('button', { name: 'Crea esercizio personale' }).tap();
+    await page.getByLabel('Nome', { exact: true }).fill(exercise);
+    await page.getByRole('button', { name: 'Crea esercizio', exact: true }).tap();
+    await expect(page.getByRole('button', { name: `Togli ${exercise}` })).toBeVisible();
+
+    await goOffline(context, page);
+    await startWorkout(page, testName('Created offline'));
+    await addExercise(page, exercise);
   });
 });

@@ -32,8 +32,8 @@ test('a time far too long is explained in the row and never blocks the sync', as
   await minutes.fill('2');
   await minutes.blur();
   await expect(exerciseCard(page, 'Plank').getByRole('alert')).toHaveCount(0);
-  await waitForSyncIdle(page);
-  expect((await api.findWorkout(name))?.exercises?.[0]?.sets[0]?.duration_seconds).toBe(120);
+  // Ask the server until it answers: the sync strip can show up a moment after the edit.
+  await expect.poll(async () => (await api.findWorkout(name))?.exercises?.[0]?.sets[0]?.duration_seconds).toBe(120);
 });
 
 test('a year with too many digits never blocks the sync', async ({ app: page, api }) => {
@@ -71,8 +71,7 @@ test('emptying the reps of a logged set is pointed out', async ({ app: page, api
   await expect(alert).toHaveCount(0);
   await page.getByRole('button', { name: 'Fine allenamento' }).tap();
   await expect(page.getByText('Concluso')).toBeVisible();
-  await waitForSyncIdle(page);
-  expect((await api.findWorkout(name))?.exercises?.[0]?.sets[0]).toMatchObject({ reps: 12, weight_kg: 60 });
+  await expect.poll(async () => (await api.findWorkout(name))?.exercises?.[0]?.sets[0]).toMatchObject({ reps: 12, weight_kg: 60 });
 });
 
 test('the template name is ready as soon as the window opens', async ({ app: page }) => {

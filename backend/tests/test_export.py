@@ -80,7 +80,7 @@ def test_only_the_owner_of_the_token_is_exported(client, user_a, user_b):
     assert [w["name"] for w in data["workouts"]] == ["B"]
 
 
-@pytest.mark.parametrize("params", [{"from": "2026-09-08", "to": "2026-09-07"}, {"from": "ieri"}])
+@pytest.mark.parametrize("params", [{"from": "2026-09-08", "to": "2026-09-07"}, {"from": "ieri"}, {"from": "0000-01-01"}])
 def test_bad_ranges_are_422(client, user_a, params):
     err(client.get("/api/export/workouts", headers=bearer(new_token(client, user_a)), params=params), 422)
 

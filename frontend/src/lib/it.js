@@ -158,6 +158,7 @@ export default {
   "Move {name} down": "Sposta giù {name}",
   "Move {name} up": "Sposta su {name}",
   "Muscle group (optional)": "Gruppo muscolare (facoltativo)",
+  "Muscle group must be 60 characters or fewer": "Il gruppo muscolare può avere al massimo 60 caratteri",
   "Must be 99 or less": "Al massimo 99",
   "Must be > 0": "Deve essere maggiore di 0",
   "Must be a whole number": "Deve essere un numero intero",

@@ -113,3 +113,31 @@ def test_half_surrogate_is_refused_not_a_server_error(client, user_a):
         ("/api/auth/login", r'{"email": "a@b.it", "password": "\ud800"}'),
     ]:
         err(client.post(path, content=body, headers=h), 422)
+
+
+def test_null_character_in_a_password_is_refused_not_a_server_error(client, user_a):
+    bad = "pass\0word12"
+    err(client.post("/api/auth/register", json={"email": _email(), "password": bad}), 422)
+    err(client.post("/api/auth/login", json={"email": user_a["email"], "password": bad}), 422)
+
+
+def test_impossible_dates_and_times_are_refused_not_a_server_error(client, user_a):
+    """A 500 on the sync would make a phone send the same workout forever."""
+    h = user_a["headers"]
+
+    def sync(**change):
+        body = {
+            "operation_id": str(uuid.uuid4()),
+            "started_at": "2027-01-01T08:00:00Z",
+            "workout": {"name": "Push", "date": "2027-01-01"},
+        }
+        return client.post("/api/workouts/sync", headers=h, json={**body, **change})
+
+    ok(sync())
+    err(client.post("/api/workouts", headers=h, json={"name": "Push", "date": "0000-01-01"}), 422)
+    err(sync(workout={"name": "Push", "date": "0000-01-01"}), 422)
+    err(sync(started_at="0000-01-01T00:00:00Z"), 422)
+    err(sync(started_at="0001-01-01T00:00:00+14:00"), 422)
+    err(sync(started_at="9999-12-31T23:59:59-12:00"), 422)
+    created = ok(client.post("/api/workouts", headers=h, json={"name": "Push"}), 201)
+    err(client.patch(f"/api/workouts/{created['id']}", headers=h, json={"date": "0000-01-01"}), 422)

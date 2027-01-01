@@ -1,5 +1,18 @@
 # Changelog
 
+## 2027-01-01
+
+### Fixed
+- Un esercizio appena creato si trova nell'elenco anche se subito dopo manca la rete.
+- Voce: capiti "cento e dieci", "62 e 5" e "trazioni 8" (il numero da solo vale come ripetizioni solo per gli esercizi a corpo libero).
+- In italiano i messaggi per un'email non valida e per un gruppo muscolare troppo lungo.
+- Date impossibili e password con caratteri nulli danno 422 invece di 500.
+
+### Tests
+- Nuovi casi pytest e Vitest, un nuovo test E2E, corretto un test E2E instabile.
+
+Report: [docs/reports/2027-01-01-0830.md](reports/2027-01-01-0830.md)
+
 ## 2026-12-31
 
 ### Added

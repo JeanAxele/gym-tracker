@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionMetaSchema, templateSchema } from './validators.js';
+import { personalExerciseSchema, sessionMetaSchema, templateSchema } from './validators.js';
 
 const messages = (targets) => {
   const result = templateSchema.safeParse({
@@ -39,4 +39,11 @@ describe('workout date', () => {
       expect(error(date), date).toEqual(['Invalid date: check the year']);
     }
   });
+});
+
+it('a muscle group too long is explained with the texts of the app', () => {
+  const error = (muscle_group) => personalExerciseSchema
+    .safeParse({ name: 'Curl', primary_tracking_type: 'reps', muscle_group }).error?.issues.map((i) => i.message);
+  expect(error('x'.repeat(60))).toBeUndefined();
+  expect(error('x'.repeat(61))).toEqual(['Muscle group must be 60 characters or fewer']);
 });
