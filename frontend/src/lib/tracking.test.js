@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { kmInputToMeters, partsToSeconds } from '@/utils/format.js';
 import {
+  addMissingRows,
   isUnusualWeight,
   stepWeight,
   emptyDraftRow,
@@ -246,5 +247,30 @@ describe('weight buttons', () => {
     for (const fine of [20, 40, 65, 100, '', 0]) expect(isUnusualWeight(fine, last), String(fine)).toBe(false);
     expect(isUnusualWeight(12, [{ weight_kg: 5 }])).toBe(false); // small numbers double easily
     expect(isUnusualWeight(200, undefined)).toBe(false);
+  });
+});
+
+describe('sets that only the server had', () => {
+  const block = (rows, planned_sets = null) => ({ workout_exercise_id: -1, planned_sets, rows });
+  const row = (clientKey, set_id) => ({ clientKey, set_id });
+  const merge = (blocks, exercises) =>
+    addMissingRows(blocks, { exercises }, (item) => item.clientKey === 'free', (exercise) => ({ workout_exercise_id: exercise.id }));
+  const ids = (blocks) => blocks.map((item) => item.rows?.map((one) => one.set_id ?? one.clientKey) ?? item.workout_exercise_id);
+
+  it('appear in order, without touching a row being typed', () => {
+    const blocks = [block([row('a', -2), row('typing')])];
+    expect(ids(merge(blocks, [{ id: -1, sets: [{ id: 12 }, { id: -2 }] }]))).toEqual([[12, -2, 'typing']]);
+    expect(ids(merge(blocks, [{ id: -1, sets: [{ id: -2 }, { id: 12 }] }]))).toEqual([[-2, 12, 'typing']]);
+  });
+
+  it('take the place of an empty or planned row', () => {
+    expect(ids(merge([block([row('free')])], [{ id: -1, sets: [{ id: 12 }] }]))).toEqual([[12]]);
+    expect(ids(merge([block([row('a', -2), row('free'), row('free')], 3)], [{ id: -1, sets: [{ id: -2 }, { id: 12 }] }])))
+      .toEqual([[-2, 12, 'free']]);
+  });
+
+  it('bring along a new exercise, in its place', () => {
+    const exercises = [{ id: 5, sets: [] }, { id: -1, sets: [{ id: -2 }] }];
+    expect(ids(merge([block([row('a', -2)])], exercises))).toEqual([5, [-2]]);
   });
 });

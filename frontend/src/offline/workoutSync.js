@@ -1,10 +1,11 @@
-import { accountTransaction, acknowledge, prepareOperation } from './workoutStore.js';
+import { accountTransaction, acknowledge, mergeRemote, prepareOperation } from './workoutStore.js';
 
 function isRunnable(row) {
   return row.dirty && !row.problem && !(row.retryAt > Date.now());
 }
 
-export async function replayWorkouts(key, send, stillActive, notify = () => {}) {
+// `read`: the workout as it is on the server now, to settle a conflict without asking.
+export async function replayWorkouts(key, send, stillActive, notify = () => {}, read = null) {
   while (stillActive()) {
     const state = await accountTransaction(key);
     if (!Object.values(state.workouts).some(isRunnable)) return;
@@ -19,7 +20,20 @@ export async function replayWorkouts(key, send, stillActive, notify = () => {}) 
       const response = await send(operation.body);
       await accountTransaction(key, (state) => acknowledge(state, id, operation, response.workout));
       notify();
-    } catch (error) {
+    } catch (refused) {
+      let error = refused;
+      if (error.status === 409 && operation.body.workout_id && read) {
+        try {
+          const remote = await read(operation.body.workout_id);
+          if (!stillActive()) return;
+          if (await accountTransaction(key, (state) => mergeRemote(state, id, operation, remote))) {
+            notify('merged');
+            continue;
+          }
+        } catch (failure) {
+          error = failure; // no signal: try again later. Deleted meanwhile: ask.
+        }
+      }
       if (error.status === 401) {
         notify('auth');
         return;

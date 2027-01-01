@@ -20,6 +20,7 @@ import { saveSet, deleteSet } from '@/api/sets.js';
 import useAsync from '@/hooks/useAsync.js';
 import { isWorkoutDate, toDateInputValue } from '@/utils/format.js';
 import {
+  addMissingRows,
   emptyDraftRow,
   exerciseDisplayName,
   finishWarningText,
@@ -219,6 +220,20 @@ export default function WorkoutEditorPage() {
       unsubscribe();
     };
   }, [id, workout?.id]);
+
+  // The sync found sets or exercises only the server had: show them, and leave alone what is
+  // being typed here.
+  useEffect(() => subscribeToSync((status) => {
+    if (status !== 'merged') return;
+    void getWorkout(id).then((merged) => {
+      const next = addMissingRows(
+        blocksRef.current, merged, (row) => !row.set_id && !touchedRows.current.has(row.clientKey),
+        (exercise) => buildBlocks({ exercises: [exercise] }, weightsRef.current)[0],
+      );
+      blocksRef.current = next;
+      setBlocks(next);
+    }).catch(() => {});
+  }), [id]);
 
   // What the voice may do on this page. Local edits, like the buttons: they sync by themselves.
   const findRow = (weId, match) => {
