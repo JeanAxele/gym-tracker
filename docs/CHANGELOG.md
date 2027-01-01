@@ -3,6 +3,7 @@
 ## 2027-01-01
 
 ### Fixed
+- Se la rete cade dopo una serie a voce e si continua a mano, le serie vengono unite. Prima compariva un falso conflitto. Per ogni altra differenza l'app chiede ancora.
 - Un esercizio appena creato si trova nell'elenco anche se subito dopo manca la rete.
 - Voce: capiti "cento e dieci", "62 e 5" e "trazioni 8" (il numero da solo vale come ripetizioni solo per gli esercizi a corpo libero).
 - In italiano i messaggi per un'email non valida e per un gruppo muscolare troppo lungo.
@@ -11,7 +12,7 @@
 ### Tests
 - Nuovi casi pytest e Vitest, un nuovo test E2E, corretto un test E2E instabile.
 
-Report: [docs/reports/2027-01-01-0830.md](reports/2027-01-01-0830.md)
+Report: [docs/reports/2027-01-01-0830.md](reports/2027-01-01-0830.md), [docs/reports/2027-01-01-1012.md](reports/2027-01-01-1012.md)
 
 ## 2026-12-31
 

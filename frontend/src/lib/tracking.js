@@ -184,6 +184,30 @@ export function rowsForWorkoutExercise(we, lastWeightKg) {
   return [...recorded, ...drafts];
 }
 
+/** Editor blocks plus what only `workout` has with a server id. Rows being typed stay as they are. */
+export function addMissingRows(blocks, workout, isFree, buildBlock) {
+  const result = [...blocks];
+  workout.exercises.forEach((exercise, index) => {
+    const at = result.findIndex((block) => block.workout_exercise_id === exercise.id);
+    if (at < 0) {
+      if (exercise.id > 0) result.splice(index, 0, buildBlock(exercise));
+      return;
+    }
+    let rows = result[at].rows;
+    exercise.sets.forEach((set, position) => {
+      if (!(set.id > 0) || rows.some((row) => row.set_id === set.id)) return;
+      const before = exercise.sets[position - 1]?.id;
+      const next = rows.findIndex((row) => row.set_id === before) + 1;
+      rows = before ? rows.toSpliced(next || rows.length, 0, recordedRowFromSet(set)) : [recordedRowFromSet(set), ...rows];
+      // It takes the place of a planned set, or of the empty row of a new exercise.
+      const free = rows.findIndex(isFree);
+      if (free >= 0 && (rows.length === 2 || rows.length > result[at].planned_sets)) rows = rows.toSpliced(free, 1);
+    });
+    result[at] = { ...result[at], rows };
+  });
+  return result;
+}
+
 /** What would be lost by finishing now, or null. `items`: [{ exercise, rows }]. */
 export function finishWarningText(items) {
   const rows = items.flatMap(({ exercise, rows: list }) =>
