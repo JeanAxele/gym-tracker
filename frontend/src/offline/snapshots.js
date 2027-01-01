@@ -73,3 +73,10 @@ export async function saveSnapshot(config, value) {
 export function readSnapshot(config) {
   return snapshot(config, 'get');
 }
+
+/** Add one item to a stored list, if this account has it. The next online read replaces it. */
+export async function addToSnapshot(baseURL, url, item) {
+  const config = { baseURL, url, method: 'get', gymAccount: getLocalProfile()?.id };
+  const list = await readSnapshot(config);
+  if (Array.isArray(list)) await saveSnapshot(config, [...list, item]);
+}

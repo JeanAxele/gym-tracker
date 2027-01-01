@@ -11,7 +11,6 @@ The two credentials are not interchangeable: an export token opens nothing but
 It travels in the Authorization header only, because URLs end up in server logs.
 """
 
-from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -23,6 +22,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.exceptions import AuthError
 from app.core.response import ok
+from app.core.utc import InputDate
 from app.export import service
 
 router = APIRouter()
@@ -72,8 +72,8 @@ def revoke_token(
 @router.get("/workouts")
 def export_workouts(
     response: Response,
-    from_date: Optional[date] = Query(default=None, alias="from"),
-    to_date: Optional[date] = Query(default=None, alias="to"),
+    from_date: Optional[InputDate] = Query(default=None, alias="from"),
+    to_date: Optional[InputDate] = Query(default=None, alias="to"),
     db: Session = Depends(get_db),
     user_id: int = Depends(get_export_user_id),
 ) -> dict:

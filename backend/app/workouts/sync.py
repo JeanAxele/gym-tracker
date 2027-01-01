@@ -4,12 +4,13 @@ from hashlib import sha256
 import json
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, NotFoundError
+from app.core.utc import InputClock
 from app.templates import service as templates_service
 from app.workouts import service
 from app.workouts.models import Workout, WorkoutSyncReceipt
@@ -21,8 +22,8 @@ class WorkoutMutation(BaseModel):
     workout_id: int | None = Field(default=None, gt=0)
     base_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     source_template_id: int | None = Field(default=None, gt=0)
-    started_at: AwareDatetime | None = None
-    ended_at: AwareDatetime | None = None
+    started_at: InputClock | None = None
+    ended_at: InputClock | None = None
     workout: WorkoutUpdate | None = None
 
     @model_validator(mode="after")

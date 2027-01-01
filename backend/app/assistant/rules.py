@@ -12,6 +12,7 @@ status "unknown" with a spoken-friendly message (the LLM may still try).
 
 Covered:
   - "panca piana 3 serie da 10 a 60 kg", "squat 3x8 a 100", "3 serie da 12"
+  - "trazioni 8" (bodyweight exercises only), "panca 5 a cento e dieci", "62 e 5"
   - "panca 10 a 60", "60 kg per 10", "trazioni 8 ripetizioni", "plank 60 secondi"
   - "10 ripetizioni di panca a 60 chili", "3 serie di panca da 10 a 60"
   - "plank 3 serie da un minuto e mezzo", "corsa 5 chilometri"
@@ -224,6 +225,12 @@ _NO_LOAD = "a corpo libero|corpo libero|senza peso|senza pesi|(?:at |with )?(?:m
 def _join_split_measures(s: str) -> str:
     """One measure said in two parts: "1 min e mezzo" → "90 sec", "2 kg e mezzo" → "2.5 kg"."""
     s = re.sub(r"\b(\d+) (?:virgola|punto|point) (\d{1,2})\b", r"\1.\2", s)  # "62 virgola 5"
+    # "cento e dieci" → 110, unless the second number has its own unit
+    s = re.sub(
+        r"\b([1-9]00) e ([1-9]\d)\b(?! (?:reps|sets|sec|min|x)\b)", lambda m: str(int(m[1]) + int(m[2])), s
+    )
+    # "62 e 5" → 62.5: only after 2 and 7, where the plates make a half kilo likely
+    s = re.sub(r"\b(a|con|at|with) (\d*[27]) e 5(?= kg$|$)", r"\1 \2.5", s)
     # "trazioni 10 a corpo libero": no load, so the number can only be the reps
     s = re.sub(rf"\b(\d+)(?: reps)? (?:{_NO_LOAD})$", r"\1 reps", s)
     s = re.sub(r"\bmezzo min\b", "30 sec", s)
@@ -254,6 +261,13 @@ def _loose(text: str, *, drop_brackets: bool = False) -> str:
     words = [w for w in re.split(r"[^a-z0-9]+", s) if w and w not in _STOP]
     words = [w[:-1] if len(w) >= 3 and w.endswith("s") and not w.endswith("ss") else w for w in words]
     return "".join(words)
+
+
+# Catalog names, as `_loose` writes them, usually done without a load.
+_BODYWEIGHT = {
+    "pullup", "chinup", "pushup", "dip", "bardip", "crunch", "abscrunch", "situp", "hanginglegraise", "burpee",
+}
+MAX_BARE_REPS = 100
 
 
 class ExerciseMatcher:
@@ -392,6 +406,8 @@ _MULTI_MEASURE = re.compile(
     rf"(?P<v>{_NUM}) (?P<unit>sec|min|km|meters)(?: (?:a|con|at|with) (?P<w>{_NUM})(?: kg)?)?$"
 )
 _REPS_ONLY = re.compile(rf"^(?P<ex>.*?)\s*(?P<reps>{_INT}) reps$")
+# "trazioni 8", "8 trazioni": see _BODYWEIGHT
+_BARE_REPS = re.compile(rf"^(?:(?P<ex>\D+) (?P<reps>{_INT})|(?P<reps2>{_INT}) (?P<ex2>\D+))$")
 _DURATION = re.compile(rf"^(?P<ex>.*?)\s*(?P<v>{_NUM}) (?P<unit>sec|min|km|meters)$")
 
 
@@ -492,6 +508,13 @@ class RuleBasedProvider:
         m = _DURATION.match(s)
         if m:
             return _sets(matcher, context, m["ex"], 1, **_measure(m))
+
+        # A number alone is the reps only where a load is the exception: "panca 8" stays unknown.
+        m = _BARE_REPS.match(spoken)
+        if m:
+            name, reps = matcher.match(m["ex"] or m["ex2"]), int(m["reps"] or m["reps2"])
+            if name and _loose(name) in _BODYWEIGHT and reps <= MAX_BARE_REPS:
+                return _sets(matcher, context, name, 1, reps=reps)
 
         return None
 

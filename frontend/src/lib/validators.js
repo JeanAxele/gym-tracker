@@ -163,7 +163,7 @@ export const personalExerciseSchema = z.object({
   muscle_group: z
     .string()
     .trim()
-    .max(60)
+    .max(60, t('Muscle group must be 60 characters or fewer'))
     .optional()
     .transform((value) => (value ? value : undefined)),
 });
