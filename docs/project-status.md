@@ -1,7 +1,7 @@
 # Gym Tracker Status
 
 > Short summary of what works today. Details: [AI_HANDOFF.md](AI_HANDOFF.md).
-> Endpoints: [api_contract.md](../api_contract.md). Offline use: [OFFLINE.md](OFFLINE.md).
+> Endpoints: [api_contract.md](../api_contract.md). Offline use: [OFFLINE.md](OFFLINE.md). Voice mode: [VOCE.md](VOCE.md).
 
 The planned roadmap (Phases 1–9, `AI_HANDOFF.md` §8) is complete. Later work is unscheduled follow-up.
 

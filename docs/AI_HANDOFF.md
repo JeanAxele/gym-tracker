@@ -1066,6 +1066,7 @@ An earlier, simpler offline patch (localStorage write queue, hand-written `publi
 ## 2.19 Hands-free voice mode — IMPLEMENTED (online only; device test pending)
 
 Goal: log a whole Session by voice without touching the phone. Built on the §2.17 pipeline.
+User guide, in Italian: `docs/VOCE.md`. Update it when phrases, replies or limits change.
 
 - **UI:** `VoiceWorkoutPanel` ("Modalità vocale") on the active Session editor. Disabled offline
   (manual entry + offline store keep working) and while the workout has no server id / is unsynced
@@ -2034,6 +2035,7 @@ gym-tracker-app/
 │   ├── AI_HANDOFF.md            # ← this file (durable context)
 │   ├── project-status.md        # short current status
 │   ├── OFFLINE.md               # offline use and checks
+│   ├── VOCE.md                  # voice mode: user guide, limits, test coverage
 │   ├── CHANGELOG.md             # changes by date
 │   ├── reports/                 # reports, by date
 │   └── decision-log.md          # EMPTY
