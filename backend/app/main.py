@@ -37,6 +37,7 @@ def create_app() -> FastAPI:
     # resolve their string-based relationships.
     from app.auth import models as _auth_models  # noqa: F401
     from app.exercises import models as _exercises_models  # noqa: F401
+    from app.export import models as _export_models  # noqa: F401
     from app.templates import models as _templates_models  # noqa: F401
     from app.workouts import models as _workouts_models  # noqa: F401
 
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
     from app.assistant.routes import router as assistant_router
     from app.auth.routes import router as auth_router
     from app.exercises.routes import router as exercises_router
+    from app.export.routes import router as export_router
     from app.templates.routes import router as templates_router
     from app.workouts.routes import router as workouts_router
 
@@ -56,6 +58,8 @@ def create_app() -> FastAPI:
     app.include_router(
         assistant_router, prefix="/api/assistant", tags=["assistant"]
     )
+
+    app.include_router(export_router, prefix="/api/export", tags=["export"])
 
     register_exception_handlers(app)
 

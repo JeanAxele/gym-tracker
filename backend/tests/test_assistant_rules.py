@@ -191,6 +191,39 @@ def test_spoken_decimal_separator(text):
 
 
 @pytest.mark.parametrize(
+    "text,reps,weight",
+    [
+        ("panca 5 a cento e dieci", 5, "110"),
+        ("panca 5 a 100 e 20 chili", 5, "120"),
+        ("stacco 3 a duecento e dieci", 3, "210"),
+        ("panca 10 a 62 e 5", 10, "62.5"),
+        ("panca dieci a sessantasette e cinque chili", 10, "67.5"),
+    ],
+)
+def test_a_weight_said_in_two_parts(text, reps, weight):
+    last = rules.interpret(text, ctx()).intents[-1]
+    assert (last.reps, last.weight_kg) == (reps, Decimal(weight))
+
+
+@pytest.mark.parametrize("text", ["panca a 100 e 10 ripetizioni", "panca 5 a cento dieci", "panca 10 a 60 e 5"])
+def test_two_numbers_that_may_not_be_one_weight_are_never_guessed(text):
+    """"60 e 5" can be 65 or 60.5, "100 e 10 ripetizioni" can be 100 kg for 10 reps."""
+    assert rules.interpret(text, ctx()) is None
+
+
+@pytest.mark.parametrize("text", ["trazioni 8", "8 trazioni", "ho fatto 8 trazioni", "ho fatto trazioni otto"])
+def test_a_bare_number_is_the_reps_of_a_bodyweight_exercise(text):
+    result = rules.interpret(text, ctx())
+    assert types(result) == ["add_exercise", "record_set"]
+    assert (result.intents[1].reps, result.intents[1].weight_kg) == (8, None)
+
+
+@pytest.mark.parametrize("text", ["panca 8", "8 panca", "plank 60", "trazioni 500", "8"])
+def test_a_bare_number_is_not_guessed_for_the_others(text):
+    assert rules.interpret(text, ctx()) is None
+
+
+@pytest.mark.parametrize(
     "text,kinds,reps,weight",
     [
         ("aggiungi panca 3 serie da 10 a 60 chili", ["record_set"] * 3, 10, "60"),

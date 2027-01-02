@@ -35,6 +35,8 @@ describe('Italian labels', () => {
   it('translates server messages and keeps unknown ones', () => {
     expect(serverMessage('Invalid email or password')).toBe('Email o password non corretti.');
     expect(serverMessage("An exercise named 'x' already exists in your exercises")).toBe('Esiste già un esercizio “x”.');
+    expect(serverMessage('email: value is not a valid email address: The part after the @-sign is not valid.'))
+      .toBe('Inserisci un’email valida');
     expect(serverMessage('Something new')).toBe('Something new');
     expect(serverMessage(undefined)).toBeUndefined();
   });

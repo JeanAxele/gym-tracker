@@ -167,6 +167,22 @@ describe.skipIf(!url || !secret)('IndexedDB through FastAPI', () => {
     expect(all).toHaveLength(2);
     expect(all.map((item) => item.name).sort()).toEqual(['Offline lift revised', 'Remote edit']);
 
+    // Voice saved a set on the server, this phone never read it, and one more was typed by hand.
+    const voiced = await app.createWorkout({ name: 'Voice and hand', date: '2026-11-16' });
+    const voicedBench = await app.addWorkoutExercise(voiced.id, bench);
+    await app.syncPendingWorkouts();
+    const { workoutId, exerciseId } = await app.remoteWorkoutContext(voiced.id, voicedBench.id);
+    await request(`/workout-exercises/${exerciseId}/sets`, { method: 'POST', token, data: { reps: 10, weight_kg: 60 } });
+    connectivity.onLine = false;
+    const typed = app.localId();
+    await app.saveSet(voiced.id, voicedBench.id, typed, { reps: 8, weight_kg: 65 });
+    connectivity.onLine = true;
+    await app.syncPendingWorkouts();
+    expect(await app.workoutSyncState()).toEqual([]);
+    const both = [{ reps: 10, weight_kg: 60 }, { reps: 8, weight_kg: 65 }];
+    expect((await request('/workouts/' + workoutId, { token })).exercises[0].sets).toMatchObject(both);
+    expect((await app.getWorkout(voiced.id)).exercises[0].sets).toMatchObject(both);
+
     const template = await request('/templates', {
       token, method: 'POST', data: {
         name: 'Offline template',

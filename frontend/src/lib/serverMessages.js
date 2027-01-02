@@ -51,6 +51,7 @@ const EXACT = {
 };
 
 const PATTERNS = [
+  [/^email: value is not a valid email address.*$/, 'Inserisci un’email valida'],
   [/^An exercise named '(.+)' already exists in .+$/, 'Esiste già un esercizio “$1”.'],
   [/^A template named '(.+)' already exists.*$/, 'Esiste già una scheda “$1”.'],
   [/^Create workout: (.+)$/, 'Crea allenamento: $1'],

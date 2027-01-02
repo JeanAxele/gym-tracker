@@ -51,6 +51,7 @@ export async function syncPendingWorkouts() {
       if (status === 'auth') rejectedToken = scope.token;
       notify(status);
     },
+    (id) => online(scope, 'get', '/workouts/' + id, undefined, { gymNetworkOnly: true }),
   ).finally(() => { replay = undefined; });
   return replay;
 }

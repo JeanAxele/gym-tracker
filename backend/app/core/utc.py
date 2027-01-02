@@ -10,8 +10,9 @@ clocks. This module is the only place that converts across that boundary:
 """
 
 from datetime import date, datetime, timezone
-from typing import Optional
+from typing import Annotated, Any, Optional
 
+from pydantic import AfterValidator, AwareDatetime, BeforeValidator
 from sqlalchemy.engine import Dialect
 from sqlalchemy.types import DateTime, TypeDecorator
 
@@ -47,6 +48,26 @@ def date_midnight_utc(day: date) -> datetime:
     measured zero-minute workout.
     """
     return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+
+
+def _refuse_year_zero(value: Any) -> Any:
+    # Pydantic reads year 0, then Python's own date type crashes on it.
+    if isinstance(value, str) and value.strip().startswith("0000"):
+        raise ValueError("year 0 is out of range")
+    return value
+
+
+def _fits_in_utc(value: datetime) -> datetime:
+    try:
+        value.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError("date value out of range") from exc
+    return value
+
+
+# Request fields: an impossible value is a 422, never a 500.
+InputDate = Annotated[date, BeforeValidator(_refuse_year_zero)]
+InputClock = Annotated[AwareDatetime, BeforeValidator(_refuse_year_zero), AfterValidator(_fits_in_utc)]
 
 
 def serialize_utc(value: Optional[datetime]) -> Optional[str]:

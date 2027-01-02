@@ -46,6 +46,7 @@ export function putRemote(state, workout, baseline) {
       || existing?.revision !== baseline?.revision) return existing?.workout;
   const row = existing ?? { id: workout.id, serverId: workout.id, ids: {} };
   row.revision = workout.revision;
+  row.base = workout;
   row.workout = useLocalIds(row, workout);
   state.workouts[row.id] = row;
   return row.workout;
@@ -71,6 +72,66 @@ function useLocalIds(row, workout) {
 
 function mapping(row, prefix, id) {
   return id > 0 ? id : row.ids[prefix + id];
+}
+
+const same = (a, b, fields) => fields.every((field) => (a[field] ?? null) === (b[field] ?? null));
+const WORKOUT_FIELDS = ['name', 'date', 'started_at', 'ended_at', 'source_template_id'];
+const PLANNED_FIELDS = [
+  'planned_sets', 'planned_reps_min', 'planned_reps_max', 'planned_duration_seconds_min',
+  'planned_duration_seconds_max', 'planned_distance_meters_min', 'planned_distance_meters_max',
+];
+const SET_FIELDS = ['reps', 'weight_kg', 'duration_seconds', 'distance_meters', 'rpe', 'rir', 'set_type'];
+
+/** Items of `remote` that are not in `base`, or null if an old one changed, moved or is gone. */
+function additions(base, remote, unchanged) {
+  const known = new Map(base.map((item) => [item.id, item]));
+  const kept = remote.filter((item) => known.has(item.id));
+  const intact = kept.length === base.length
+    && kept.every((item, index) => item.id === base[index].id && unchanged(known.get(item.id), item));
+  return intact ? remote.filter((item) => !known.has(item.id)) : null;
+}
+
+/** After what the server already had, before what was added on this phone meanwhile. */
+function insertKnown(row, prefix, items, added) {
+  const at = items.findLastIndex((item) => mapping(row, prefix, item.id)) + 1;
+  return [...items.slice(0, at), ...added, ...items.slice(at)]
+    .map((item, order_index) => ({ ...item, order_index }));
+}
+
+/**
+ * The server refused `operation` because the workout changed there. When it only gained sets or
+ * exercises since this phone last read it (a set by voice, then no signal), put them next to the
+ * local changes and let the workout sync again. Anything else returns false: the user decides.
+ */
+export function mergeRemote(state, id, operation, remote) {
+  const row = state.workouts[id];
+  if (!row?.workout || !row.base || row.operation?.body.operation_id !== operation.body.operation_id) return false;
+  if (row.base.revision !== row.revision || remote.revision === row.revision) return false;
+  if (!same(row.base, remote, WORKOUT_FIELDS)) return false;
+
+  const newSets = new Map(); // server id of a known exercise → its new sets
+  const newExercises = additions(row.base.exercises, remote.exercises, (before, now) => {
+    const sets = additions(before.sets, now.sets, (a, b) => same(a, b, SET_FIELDS));
+    if (sets?.length) newSets.set(now.id, sets);
+    return Boolean(sets) && before.exercise.id === now.exercise.id && same(before, now, PLANNED_FIELDS);
+  });
+  if (!newExercises) return false;
+  const local = row.workout.exercises;
+  const present = new Set(local.map((item) => mapping(row, 'e', item.id)));
+  if ([...newSets.keys()].some((key) => !present.has(key))) return false; // removed on this phone
+
+  row.workout = {
+    ...row.workout,
+    exercises: insertKnown(row, 'e', local.map((item) => {
+      const added = newSets.get(mapping(row, 'e', item.id));
+      return added ? { ...item, sets: insertKnown(row, 's', item.sets, added) } : item;
+    }), newExercises),
+  };
+  row.revision = remote.revision;
+  row.base = remote;
+  row.version = (row.version ?? 0) + 1;
+  delete row.operation;
+  return true;
 }
 
 function operationId() {
@@ -130,6 +191,7 @@ export function acknowledge(state, id, operation, workout) {
   if (workout) {
     row.serverId = workout.id;
     row.revision = workout.revision;
+    row.base = workout;
     for (const [index, exercise] of operation.source.exercises.entries()) {
       const remote = workout.exercises[index];
       if (exercise.id < 0) row.ids['e' + exercise.id] = remote.id;

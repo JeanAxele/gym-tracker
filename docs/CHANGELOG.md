@@ -1,6 +1,23 @@
 # Changelog
 
+## 2027-01-01
+
+### Fixed
+- Se la rete cade dopo una serie a voce e si continua a mano, le serie vengono unite. Prima compariva un falso conflitto. Per ogni altra differenza l'app chiede ancora.
+- Un esercizio appena creato si trova nell'elenco anche se subito dopo manca la rete.
+- Voce: capiti "cento e dieci", "62 e 5" e "trazioni 8" (il numero da solo vale come ripetizioni solo per gli esercizi a corpo libero).
+- In italiano i messaggi per un'email non valida e per un gruppo muscolare troppo lungo.
+- Date impossibili e password con caratteri nulli danno 422 invece di 500.
+
+### Tests
+- Nuovi casi pytest e Vitest, un nuovo test E2E, corretto un test E2E instabile.
+
+Report: [docs/reports/2027-01-01-0830.md](reports/2027-01-01-0830.md), [docs/reports/2027-01-01-1012.md](reports/2027-01-01-1012.md)
+
 ## 2026-12-31
+
+### Added
+- Export degli allenamenti in sola lettura (`GET /api/export/workouts`) con un token dedicato, da creare e revocare nelle Impostazioni. Nuova tabella `export_tokens` (migrazione `c4e8b7a15d20`), nessun dato esistente modificato.
 
 ### Fixed
 - "Fine allenamento" dalla pagina di dettaglio avvisa se mancano serie, come nell'editor.
