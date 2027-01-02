@@ -5,7 +5,7 @@
 > *actually implemented today*, the *locked* domain decisions that must not be re-litigated, the known
 > technical debt, and the exact next task.
 >
-> **Branch:** `main` · **Last verified:** 2026-12-28 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
+> **Branch:** `main` · **Last verified:** 2027-01-02 (code; the `gym.db` figures in §6 are still those of 2026-09-07)
 >
 > **Project state:** **Phase 1 — Alembic Foundation: COMPLETED** (§2.9) ·
 > **Phase 2 — Exercise Domain: COMPLETED** (§2.10) ·
@@ -16,10 +16,10 @@
 > **Phase 7 — Stabilization & Tests: COMPLETED** (§2.15) ·
 > **Phase 8 — AI Readiness: COMPLETED** (§2.16) ·
 > **Phase 9 — Voice Assistant: COMPLETED** (§2.17).
-> Alembic owns schema evolution: baseline **`f3f47238398b`**, head **`a7c1d52e9b34`**.
-> No Phase 6/7/8/9 migration; two came later: `49c73a76d1a4` (sync receipts) and
-> `a7c1d52e9b34` (boxing and stretching exercises). Runtime SQLite `PRAGMA foreign_keys=ON` is enabled
-> in `app/core/database.py` (`make_engine`); Alembic stays FK-off.
+> Alembic owns schema evolution: baseline **`f3f47238398b`**, head **`c4e8b7a15d20`**.
+> No Phase 6/7/8/9 migration; three came later: `49c73a76d1a4` (sync receipts),
+> `a7c1d52e9b34` (boxing and stretching exercises) and `c4e8b7a15d20` (export tokens).
+> Runtime SQLite `PRAGMA foreign_keys=ON` is enabled in `app/core/database.py` (`make_engine`); Alembic stays FK-off.
 > Backend pytest + frontend Vitest + `npm run build` + Playwright E2E are the gates.
 > Planned roadmap is complete. Remaining work is unscheduled product follow-up
 > (§2.18–§2.20, §9). This is **not** a production-readiness claim.
@@ -59,7 +59,7 @@ first-class concern.
 | Validation | Pydantic 2.9.2 + `pydantic-settings` 2.5.2 |
 | Auth | JWT bearer HS256 via `PyJWT`; password hashing via `passlib[bcrypt]` with **`bcrypt` pinned to 4.0.1** (passlib 1.7.4 breaks on bcrypt ≥ 4.1 — do not bump it casually; the reason is documented in `requirements.txt`) |
 | Server | uvicorn 0.30.6 |
-| Migrations | **Alembic 1.13.3** — baseline `f3f47238398b`, head `a7c1d52e9b34`; `create_all()` removed from startup (see §2.9–§2.13) |
+| Migrations | **Alembic 1.13.3** — baseline `f3f47238398b`, head `c4e8b7a15d20`; `create_all()` removed from startup (see §2.9–§2.13) |
 | Tests | **pytest 8.3.3 + httpx 0.27.2** — isolated temp SQLite, Alembic upgrade + real seeder (`backend/tests/`). Never uses `gym.db`. |
 
 ## Current frontend stack
@@ -96,7 +96,7 @@ backend/
   alembic/             # migration environment
     env.py             # reads DATABASE_URL from app settings; target_metadata = Base.metadata
     versions/          # f3f47238398b -> da9c526717c0 -> 88e993067758 -> 68505223da63 -> 0153e917bf85
-                       #   -> 49c73a76d1a4 -> a7c1d52e9b34
+                       #   -> 49c73a76d1a4 -> a7c1d52e9b34 -> c4e8b7a15d20
   scripts/seed_db.py   # CLI seeding entrypoint (NOT under app/)
   app/
     main.py            # app factory: CORS, model imports, router mounting (no create_all)
@@ -107,6 +107,7 @@ backend/
     templates/         # Template + TemplateExercise (intent only)
     commands/          # validated commands (§2.16)
     assistant/         # interpret / execute, rules + optional OpenAI (§2.17)
+    export/            # read-only training export + its token (§2.20)
     seed/              # global exercise catalog + idempotent slug-keyed seeder
 ```
 
@@ -122,7 +123,7 @@ Hard rules already followed by the codebase:
 
 # 2. CURRENT IMPLEMENTATION STATE
 
-> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2026-12-28**.
+> The behavioral parts (§2.1–§2.8, §2.16–§2.20) were **checked against the code on 2027-01-02**.
 > §2.9–§2.15 are the delivery records of each phase and describe the state at that time.
 > **Planned functionality is marked explicitly and is NOT implemented.**
 
@@ -131,9 +132,10 @@ Hard rules already followed by the codebase:
 - `POST /api/auth/register` → creates user, 201, returns `UserOut`.
 - `POST /api/auth/login` → returns `{ access_token, token_type }`.
 - `GET /api/auth/me` → returns current user, requires bearer token.
-- Emails are case-insensitive: register/login lowercase the address, and lookups use
-  `lower(email)` so older mixed-case rows still log in (oldest account wins on a case clash).
-  Stored emails are never rewritten. (2026-12-28)
+- Emails are case-insensitive: register stores the address lowercase, and lookups use
+  `lower(email)` so older mixed-case rows still log in. If two older accounts differ only by case,
+  login tries the exact email first and the password decides, so both stay reachable.
+  Stored emails are never rewritten.
 - Password hashing via passlib/bcrypt; JWT signed HS256 with `sub = user.id`, expiry from
   `JWT_EXPIRE_MINUTES` (default 60).
 - `app/core/dependencies.py::get_current_user` resolves the bearer token to a `User`.
@@ -181,6 +183,8 @@ behavioral summary.
 - **Archiving** sets `is_active = False`. The row stays in the database, historical
   `WorkoutExercise` rows keep resolving and are never rewritten, and the exercise disappears from
   listings and can no longer be added to a workout. Idempotent; no restore endpoint, no UI.
+- **Created, then offline:** `createExercise` also adds the new exercise to the catalog snapshot on the
+  phone (`addToSnapshot`), so it can be picked before the next online read.
 - **Seeding** is keyed by `slug`, not `name`, and only ever inserts what is missing (§2.10). The
   catalog is 35 global exercises across 8 groups: the 23 seeded ones (Legs 6, Arms 4, Back 4,
   Chest 3, Core 3, Shoulders 3; 26 synonyms) plus 12 measured in time that migration
@@ -299,11 +303,13 @@ Routing (`src/routes/AppRoutes.jsx`, with `ProtectedRoute` / `PublicRoute` guard
 
 Working features:
 
-- **Auth flow**: `AuthContext` with `login/register/logout`, hydration from `/auth/me`, token in
-  `localStorage` (`src/utils/storage.js`), global `401` handling — the Axios response interceptor
-  clears the token and dispatches an `auth:unauthorized` window event that `AuthContext` listens to.
+- **Auth flow**: `AuthContext` with `login/register/logout`, token in `localStorage`
+  (`src/utils/storage.js`). A known account opens at once and `/auth/me` is checked in the background.
+  A `401` does not sign out while the account is known on the phone: local data stays usable and
+  `SyncStatus` asks to sign in again.
 - **Response unwrapping**: the Axios interceptor unwraps `{success,data,error}` so API modules return
-  `data` directly and throw `Error(error)` on failure.
+  `data` directly and throw `Error(error)` on failure. When the server is unreachable, or answers 401
+  or 5xx, supported reads return the snapshot saved on the phone (`src/offline/snapshots.js`).
 - **Theme system**: system / light / dark with `localStorage` persistence and an anti-FOUC inline
   script in `index.html`; `ThemeToggle` in the header.
 - **Layout**: `AppShell` + `Header` + `BottomNav`, mobile-first with safe-area padding.
@@ -312,11 +318,17 @@ Working features:
   Sets, finish) is written to the local store and synced (§2.18). Client-side planned
   draft rows are created from `planned_*` and are **not** persisted until the user
   taps the check mark or changes a value. Finishing with unlogged planned Sets, or
-  with no Sets at all, asks for confirmation. Plus starts an active Session.
+  with no Sets at all, asks for confirmation (`finishWarningText` in `lib/tracking.js`,
+  `FinishWarning`; the detail page uses the same). Plus starts an active Session.
+- **Local limits** (`setRowError` in `lib/tracking.js`, `isWorkoutDate` in `utils/format.js`): 9999 reps,
+  24 h, 1000 km, weight below 10000 kg, years 1970–2100. They are as strict as the backend or stricter,
+  because a value the server refuses would block the sync of the whole workout. A logged Set whose
+  primary value is deleted shows an error and keeps the old value until it is corrected or deleted.
 - **Workout detail**: tracking-aware set lines (`weight_kg`, duration, distance),
   planned hints, totals and volume, "New record" badge, Finish Workout, Save as My Template.
 - **Templates**: list (global vs My Templates), start, personalize, personal
-  create/edit/delete, save-Session-as-template.
+  create/edit/delete, save-Session-as-template. The form allows 1–99 target Sets and explains a
+  missing minimum or maximum (`lib/validators.js`); the API itself has no upper limit.
 - **Exercise picker**: grouped catalog plus in-picker personal create
   (name + primary tracking + optional extras / muscle group).
 - **UI primitives**: `AppButton`, `AppInput`, `AuthCard`, `PageContainer`, `LoadingScreen`,
@@ -329,7 +341,7 @@ Working features:
   rest and round timers, speech recognition, voice workout.
 
 **NOT implemented:** archive/restore UI, charts, profile page (the Settings sheet in the
-header only holds the app and voice languages), RPE/RIR/`set_type` UI.
+header only holds the app and voice languages and the export token), RPE/RIR/`set_type` UI.
 
 ## 2.6 API structure — CURRENT SURFACE
 
@@ -371,6 +383,10 @@ POST   /api/templates/{template_id}/personalize
 POST   /api/templates/{template_id}/start
 POST   /api/assistant/interpret
 POST   /api/assistant/execute
+GET    /api/export/token
+POST   /api/export/token
+DELETE /api/export/token
+GET    /api/export/workouts      (export token, not the JWT)
 ```
 
 That is the complete list. All responses use the `{success, data, error}` envelope.
@@ -390,13 +406,16 @@ Template Start/independence/save-as-template, last-weights scoping, Alembic
 fresh-head + defensive downgrade, Pydantic 422 `details` exception, runtime FK.
 
 **Frontend:** `npm test` → Vitest on `src/lib/*.test.js` (tracking, history, timers, language,
-speech, voice). `src/offline/workoutSync.integration.test.js` is skipped unless it is given a
+speech, voice, form validation) and on `src/offline/workouts.test.js` and
+`workoutMerge.test.js` (local store, merge with the server).
+`src/offline/workoutSync.integration.test.js` is skipped unless it is given a
 test server (`docs/OFFLINE.md`). `npm run build` stays a gate.
 
 **E2E:** `e2e/` is a Playwright suite at Galaxy S21 size, see `e2e/README.md`.
 
 **CI:** `.github/workflows/ci.yml` runs backend pytest, frontend test and build, and the E2E
-suite against a throwaway server and database. `e2e.yml` targets production, by hand only.
+suite against a throwaway server and database; on `main` the `publish` job then stores the tested
+build (§2.20). `e2e.yml` targets production, by hand only.
 
 ## 2.8 Known inconsistencies (verified)
 
@@ -405,7 +424,7 @@ suite against a throwaway server and database. `e2e.yml` targets production, by 
 2. **`PRD.md` lists "programs or templates" as a non-goal**, which directly contradicts the locked
    decision that Templates are a core entity (§4). The locked decisions win.
 3. **`architecture.md` schema is stale**: it misses `order_index`, templates, tracking, synonyms,
-   Session clocks and sync receipts. Its banner says so; §3 is the schema to use.
+   Session clocks, sync receipts and export tokens. Its banner says so; §3 is the schema to use.
 4. ✅ **Resolved.** `docs/project-status.md` is a short, current summary and no longer uses the old
    frontend-era phase numbering. Use §8 numbering.
 5. **`docs/decision-log.md` is empty (0 bytes)** despite being the designated place for decisions.
@@ -987,6 +1006,8 @@ Stops on first error/clarification. After `AddExercise`, following
 - Compound = capped ordered Phase 8 list (default max 8).
 - Incremental (`same weight`, `+5 kg`) uses the last **persisted** Set on the
   focused or uniquely identified WE. NULL weight is not 0.
+- When the exercise is not clear, the answer has `reason: "workout_exercise"`. For incremental
+  phrases it has no commands, so the sheet sends the text again with the chosen WE as focus.
 
 ### Frontend
 
@@ -1023,6 +1044,20 @@ Every editor write (`src/api/workouts.js`, `src/api/sets.js`) changes the Indexe
 `src/offline/workoutSync.js` sends as one full snapshot to `/workouts/sync`
 (`app/workouts/sync.py`). Request rules and conflicts are in `api_contract.md`.
 
+- **Slow or dead connection:** requests time out after 8 s, but only 3 s (`QUICK_TIMEOUT` in
+  `axiosClient.js`) when the phone already has a copy to show. Opening a template to view or edit it
+  keeps 8 s, so an edit does not start from an old version.
+- **Deleted elsewhere:** a workout missing from the last server list stays stored, but `localHistory()`
+  leaves it out, so it does not count for last session, suggested weight or records.
+- **Clock moved back:** `completeWorkout` never sets `ended_at` before `started_at`, which the server
+  would refuse.
+- **Merge instead of a false conflict:** each local row keeps `base`, the last server copy it read. On a 409
+  `replayWorkouts` reads the workout again and `mergeRemote` (`workoutStore.js`) compares it with `base`. If the
+  server only gained Sets or exercises (typically a Set by voice, then no signal), they go before the ones
+  added on the phone and the workout syncs again; the open editor adds the rows (`addMissingRows` in
+  `lib/tracking.js`) without touching what is being typed. Any other difference (values, name, date, plan,
+  deletions, finish) still asks the user. No duplicate detection: a Set said and then typed again stays twice.
+
 An earlier, simpler offline patch (localStorage write queue, hand-written `public/sw.js`,
 `OfflineBanner`) was briefly on `main` and was **dropped** in the merge in favour of this one.
 
@@ -1031,6 +1066,7 @@ An earlier, simpler offline patch (localStorage write queue, hand-written `publi
 ## 2.19 Hands-free voice mode — IMPLEMENTED (online only; device test pending)
 
 Goal: log a whole Session by voice without touching the phone. Built on the §2.17 pipeline.
+User guide, in Italian: `docs/VOCE.md`. Update it when phrases, replies or limits change.
 
 - **UI:** `VoiceWorkoutPanel` ("Modalità vocale") on the active Session editor. Disabled offline
   (manual entry + offline store keep working) and while the workout has no server id / is unsynced
@@ -1038,7 +1074,8 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Offline store integration:** voice writes go straight to the server with *server* ids
   (`/assistant/execute`; undo = `DELETE /sets/{id}`, `DELETE /workout-exercises/{id}`), after
   `syncPendingWorkouts()` so local edits are pushed first; the editor then re-reads the workout
-  (`getLocalWorkout` refreshes the local copy when it is not dirty). Assistant calls use a 30 s timeout
+  (`getLocalWorkout` with `wait: true` refreshes the local copy when it is not dirty, with the full 8 s
+  so it does not show old data). Assistant calls use a 30 s timeout
   (axiosClient default is 8 s; the provider may take 20 s).
 - **Hook:** `useVoiceWorkout` = `createContinuousListener` (`lib/speech.js`: `continuous=true`, restarted
   on every `end`, paused while TTS speaks and while the tab is hidden, stops on mic-denied / `network` /
@@ -1061,13 +1098,22 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Undo:** last action only — deletes the Sets / WE it created (server DELETE endpoints) and restores
   the previous plan. Finish cannot be undone server-side, so "fine allenamento" runs after a spoken
   warning + 5 s countdown ("annulla"/"no" cancels, "sì" finishes now).
+- **Set without an exercise name** ("10 a 60", "altra serie", "stesso peso"): with several exercises
+  `/interpret` answers `workout_exercise`. The controller then asks again with the exercise being done as
+  focus (`currentName()` in `voiceEditor.js`: the last one logged or added) and says its name, so a wrong
+  one can be undone. It asks "Quale?" only when nothing was done yet or that exercise appears twice.
 - **Exercise ambiguity:** interpret clarification returns only the blocked command, so the controller
-  re-interprets `"<utterance> (<chosen name>)"` to keep multi-set phrases intact.
+  interprets the whole phrase again to keep multi-set phrases intact: `"<utterance> (<chosen name>)"` for
+  a catalog exercise, the same text with the chosen WE as focus for one already in the workout.
 - **Backend:** provider instructions (`provider.py`): "N serie da R a W kg" → N `record_set`;
   `add_exercise` first only if the exercise is not already on the Session. Tests in `test_assistant.py`.
 - **Rule-based interpreter** (`app/assistant/rules.py`, `HybridProvider` = default `get_provider()`):
   common IT/EN gym phrases are parsed locally (no OpenAI call, no key needed): multi-set, single set,
-  reps-only, duration, "altra serie", "stesso peso", "± N kg", "aggiungi X", "fine allenamento".
+  weight first ("panca 60 chili 3 serie da 10"), reps-only, duration, distance, "altra serie", "stesso peso",
+  "± N kg", "aggiungi X" also with its sets, "a corpo libero" / "senza peso",
+  "fine allenamento". Italian numbers in words up to 999, "cento e dieci" (110) included; "62 e 5" is 62.5
+  only when the number ends in 2 or 7. A number alone ("trazioni 8") is the reps only for the exercises in
+  `_BODYWEIGHT`, up to 100; "panca 8" stays unknown. At most 7 sets per phrase (`MAX_SETS_PER_PHRASE`).
   Italian names map to catalog names via `ALIASES` (only if present in the user's catalog). Anything
   unsure → `None` → LLM if `OPENAI_API_KEY` is set, else `unknown` ("Comando non riconosciuto").
   Never emits deletes or ids. Tests: `tests/test_assistant_rules.py`.
@@ -1106,6 +1152,10 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 - **Exercise order**: moved in the editor, saved locally and synced.
 - **Language**: `lib/i18n.js` + `lib/it.js`. The English text is the key; a missing translation
   falls back to English. Predefined exercise names are translated in `lib/exerciseNames.js`.
+- **Training export** (`app/export/`, `ExportTokenSection` in Settings): `GET /export/workouts` gives a report
+  the workouts without the account. Its token (`gte_...`) is separate from the JWT, and neither opens the
+  other's endpoints. One per user, no expiry; only its SHA-256 is stored, so it is shown once. Creating a new
+  one or revoking it stops the old one. Answer and limits are in `api_contract.md`.
 - **Deploy**: `backend/site_entry.py` serves the API and the built frontend. On the server,
   `scripts/auto-deploy.sh` publishes a new `main` commit only when the `backend`, `frontend`, `e2e`
   and `publish` checks are green, after a database snapshot, and rolls back if the deploy fails.
@@ -1120,8 +1170,9 @@ Goal: log a whole Session by voice without touching the phone. Built on the §2.
 # 3. CURRENT DATABASE SCHEMA
 
 This is the schema of `backend/gym.db`, dumped from `sqlite_master` on 2026-09-06 at revision
-`0153e917bf85`, plus `workout_sync_receipts`, added later by `49c73a76d1a4`. The current head
-`a7c1d52e9b34` only inserts catalog rows. `users` is still what `create_all()` produced and the baseline
+`0153e917bf85`, plus `workout_sync_receipts` and `export_tokens`, added later by `49c73a76d1a4`
+and `c4e8b7a15d20` (the current head). `a7c1d52e9b34`, between them, only inserts catalog rows.
+`users` is still what `create_all()` produced and the baseline
 reproduces; **`exercises` was widened and two tables were added by Phase 2** (§2.10);
 **`sets` was rebuilt by Phase 3** (§2.11); **Phase 4 added `templates` / `template_exercises`,
 `workouts.source_template_id`, and `workout_exercises.planned_*`**; **Phase 5 added
@@ -1367,6 +1418,15 @@ CREATE TABLE workout_sync_receipts (          -- one row per sync operation (§2
     PRIMARY KEY (user_id, operation_id),
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+CREATE TABLE export_tokens (                  -- at most one per user (§2.20)
+    user_id    INTEGER NOT NULL,
+    token_hash VARCHAR(64) NOT NULL,          -- SHA-256, never the token
+    created_at DATETIME NOT NULL,
+    PRIMARY KEY (user_id),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    UNIQUE (token_hash)
+);
 ```
 
 ## Alembic bookkeeping table (added by Phase 1)
@@ -1378,7 +1438,7 @@ CREATE TABLE alembic_version (
 );
 ```
 
-It holds exactly one row. At head it is **`a7c1d52e9b34`** (it held `f3f47238398b` after Phase 1,
+It holds exactly one row. At head it is **`c4e8b7a15d20`** (it held `f3f47238398b` after Phase 1,
 `da9c526717c0` after Phase 2, `88e993067758` after Phase 3, `68505223da63` after
 Phase 4, and `0153e917bf85` after Phase 5). This is Alembic's own bookkeeping — it is **not** part of the domain model,
 has no relationships, and must never be edited by hand.
@@ -1757,8 +1817,8 @@ These are **not** oversights.
 
 ## Recorded row counts (measured 2026-09-07, after Phase 6 usage + Phase 7)
 
-> Measured on the owner's PC before the two later migrations. Upgrading to `a7c1d52e9b34` adds 12
-> exercises, 12 tracking rows and 25 synonyms, and the `workout_sync_receipts` table.
+> Measured on the owner's PC before the three later migrations. Upgrading to `c4e8b7a15d20` adds 12
+> exercises, 12 tracking rows and 25 synonyms, and the `workout_sync_receipts` and `export_tokens` tables.
 
 | Table | Rows | `max(id)` |
 |---|---|---|
@@ -1968,13 +2028,16 @@ gym-tracker-app/
 ├── api_contract.md              # current endpoint list + sync rules
 ├── README.md                    # overview and setup instructions
 ├── .github/workflows/           # ci.yml (every push), e2e.yml (production, by hand)
-├── scripts/                     # deploy.sh, auto-deploy.sh (server), deploy.ps1 (PC)
+├── scripts/                     # deploy.sh, auto-deploy.sh (server), deploy.ps1 (PC),
+│                                #   publish-build.sh (GitHub Actions)
 ├── e2e/                         # Playwright suite
 ├── docs/
 │   ├── AI_HANDOFF.md            # ← this file (durable context)
 │   ├── project-status.md        # short current status
 │   ├── OFFLINE.md               # offline use and checks
-│   ├── reports/                 # latest task report
+│   ├── VOCE.md                  # voice mode: user guide, limits, test coverage
+│   ├── CHANGELOG.md             # changes by date
+│   ├── reports/                 # reports, by date
 │   └── decision-log.md          # EMPTY
 ├── backend/
 │   ├── .venv/                   # Python venv (git-ignored)
@@ -1993,7 +2056,8 @@ gym-tracker-app/
 │   │       ├── 68505223da63_template_domain.py            # Phase 4
 │   │       ├── 0153e917bf85_session_lifecycle.py          # Phase 5
 │   │       ├── 49c73a76d1a4_workout_sync_receipts.py      # offline sync
-│   │       └── a7c1d52e9b34_boxing_and_stretching.py      # catalog rows; head
+│   │       ├── a7c1d52e9b34_boxing_and_stretching.py      # catalog rows
+│   │       └── c4e8b7a15d20_export_tokens.py              # export token; head
 │   ├── start.bat                # Windows launcher (kills orphan :8000, alembic upgrade head, venv)
 │   ├── Dockerfile / docker-compose.yml   # CMD runs `alembic upgrade head` before uvicorn
 │   ├── site_entry.py            # production entrypoint: API + frontend/dist
@@ -2002,7 +2066,8 @@ gym-tracker-app/
 │       ├── main.py              # app factory; router mounting under /api (NO create_all)
 │       ├── core/
 │       │   ├── config.py        # pydantic-settings; DATABASE_URL, JWT_*, CORS, OPENAI_*
-│       │   ├── utc.py           # UtcDateTime + utc_now / date_midnight_utc / serialize_utc
+│       │   ├── utc.py           # UtcDateTime + utc_now / date_midnight_utc / serialize_utc,
+│       │   │                    #   InputDate / InputClock (impossible dates → 422)
 │       │   ├── database.py      # make_engine + runtime PRAGMA foreign_keys=ON
 │       │   ├── dependencies.py  # get_current_user
 │       │   ├── exceptions.py    # NotFoundError/ValidationError + global handlers
@@ -2017,6 +2082,7 @@ gym-tracker-app/
 │       ├── commands/            # Phase 8: CreateSession/AddExercise/RecordSet/Finish/StartTemplate
 │       │                        #   + execute_command (calls existing services only)
 │       ├── assistant/           # Phase 9: interpret/execute above Phase 8 (no ORM writes)
+│       ├── export/              # models(ExportToken) schemas service routes (§2.20)
 │       └── seed/                # exercises_seed.py (23 globals w/ slug + tracking + aliases)
 │                                #   + seeder.py (idempotent, keyed by slug)
 └── frontend/
@@ -2025,12 +2091,13 @@ gym-tracker-app/
     ├── index.html               # contains anti-FOUC theme script
     └── src/
         ├── main.jsx / App.jsx
-        ├── api/                 # axiosClient.js (envelope unwrap + 401 event), auth, exercises,
-        │                        #   workouts, templates, sets.js, assistant.js
+        ├── api/                 # axiosClient.js (envelope unwrap + local copy), auth, exercises,
+        │                        #   workouts, templates, sets.js, assistant.js, export.js
         ├── context/             # AuthContext.jsx, ThemeContext.jsx
         ├── routes/              # AppRoutes.jsx, ProtectedRoute.jsx, PublicRoute.jsx
         ├── components/
-        │   ├── layout/          # AppShell, Header, BottomNav, SettingsButton, SyncStatus
+        │   ├── layout/          # AppShell, Header, BottomNav, SettingsButton, SyncStatus,
+        │   │                    #   ExportTokenSection
         │   ├── templates/       # TemplateForm, TemplateExerciseCard
         │   ├── ui/              # AppButton, AppInput, AuthCard, PageContainer, LoadingScreen,
         │   │                    #   StatusView, Modal, Label, ThemeToggle, LanguageSelect
@@ -2061,6 +2128,7 @@ gym-tracker-app/
 | Phase 8 — AI Readiness (done) | `app/exercises/service.py::resolve_exercise`, `app/templates/service.py::resolve_template`, `app/workouts/service.py::list_active_workouts`, `app/commands/`, §2.16 |
 | Phase 9 — Voice Assistant (done) | `app/assistant/`, `frontend/src/lib/speech.js`, §2.17 |
 | Response/error conventions | `backend/app/core/response.py`, `backend/app/core/exceptions.py` |
+| Training export | `backend/app/export/`, `frontend/src/components/layout/ExportTokenSection.jsx`, §2.20 |
 | Offline sync | `frontend/src/offline/`, `backend/app/workouts/sync.py`, §2.18, `docs/OFFLINE.md` |
 | Voice mode | `frontend/src/hooks/useVoiceWorkout.js`, `frontend/src/lib/voice*.js`, §2.19 |
 | Frontend API layer | `frontend/src/api/axiosClient.js` |
@@ -2107,9 +2175,9 @@ gym-tracker-app/
 .\.venv\Scripts\python.exe -m alembic -x db_url=sqlite:///C:/temp/scratch.db upgrade head
 ```
 
-- `alembic heads` reports **`a7c1d52e9b34 (head)`**. The graph is linear:
+- `alembic heads` reports **`c4e8b7a15d20 (head)`**. The graph is linear:
   `f3f47238398b → da9c526717c0 → 88e993067758 → 68505223da63 → 0153e917bf85 → 49c73a76d1a4 →
-  a7c1d52e9b34`.
+  a7c1d52e9b34 → c4e8b7a15d20`.
 - Alembic reads `DATABASE_URL` through `app/core/config.py` — the same source the app uses.
   `sqlalchemy.url` in `alembic.ini` is blank **on purpose**; do not fill it in.
 - ⚠️ **Never run `alembic downgrade` against `gym.db`** — the baseline's `downgrade()` drops every
@@ -2213,5 +2281,5 @@ stale the moment anything is committed. Describe state semantically — by phase
 id, by what was verified — so this document only changes when the *project state* changes, not when
 the repository does.
 
-**Last verified:** 2026-12-28, against the code on `main`.
+**Last verified:** 2027-01-02, against the code on `main`.
 Locked decisions in §4 were **not** touched. Planned phases 1–9 are done.

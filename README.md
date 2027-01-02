@@ -3,7 +3,7 @@
 A simple, mobile-first workout tracking web app for personal use. Full-stack scaffold:
 a FastAPI modular monolith backend and a Vite + React JavaScript frontend.
 
-> [Offline setup and verification](docs/OFFLINE.md).
+> [Offline setup and verification](docs/OFFLINE.md) · [Voice mode guide](docs/VOCE.md) (Italian).
 > [Changelog](docs/CHANGELOG.md) · reports in `docs/reports/`.
 > Canonical project state: [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md).
 > Current status: **the planned roadmap (Phases 1–9) is complete**, see [docs/project-status.md](docs/project-status.md).
@@ -23,6 +23,7 @@ gym-tracker-app/
 │   │   ├── templates/       workout templates and session creation
 │   │   ├── commands/        validated commands for workout logging
 │   │   ├── assistant/       assistant interpretation and execution
+│   │   ├── export/          read-only training export with its own token
 │   │   ├── seed/            predefined exercises + idempotent seeder
 │   │   └── main.py          FastAPI app factory
 │   ├── alembic/             migration environment + versions/
@@ -102,8 +103,9 @@ gym-tracker-app/
   the choice in `localStorage`. All colors come from CSS variables in
   `styles/global.css`, so adding/refining themes never touches components.
 - **HTTP layer**: a single Axios instance in `api/axiosClient.js` attaches the
-  JWT bearer, unwraps the `{success,data,error}` envelope, and handles 401
-  globally. Per-resource modules (`auth.js`, `workouts.js`, ...) are thin.
+  JWT bearer, unwraps the `{success,data,error}` envelope, and answers with the
+  copy saved on the phone when the server is unreachable or the session has
+  expired. Per-resource modules (`auth.js`, `workouts.js`, ...) are thin.
 - **Routing**: `react-router-dom` v7 nested routes; a `ProtectedRoute` guard
   redirects to `/login` when there is no token.
 - **Offline**: production builds are an installable PWA. Workouts are edited in
@@ -183,7 +185,7 @@ npm run build
 ```
 
 The browser suite is described in [e2e/README.md](e2e/README.md). CI runs all three on every push
-and pull request.
+and pull request; on `main` it then publishes the tested frontend build to the `site-build` branch.
 
 ### Docker (backend)
 
@@ -235,8 +237,11 @@ Pydantic request-validation 422 also includes a `details` array (intentional exc
 | POST | `/api/workouts/{workout_id}/save-as-template` | yes | Save a session as a personal template |
 | POST | `/api/assistant/interpret` | yes | Interpret text and preview commands |
 | POST | `/api/assistant/execute` | yes | Run validated commands |
+| GET, POST, DELETE | `/api/export/token` | yes | Status, creation and revocation of the export token |
+| GET | `/api/export/workouts` | export token | Workouts with their sets, read-only |
 
-Authentication: `Authorization: Bearer <jwt>`.
+Authentication: `Authorization: Bearer <jwt>`. The export token uses the same header and opens only
+`/api/export/workouts`.
 
 ---
 
@@ -277,6 +282,7 @@ Per [agents.md](agents.md):
 - **Phase 9 — Voice Assistant** accepts speech in supported browsers or typed text from Home and the session editor. Adding exercises and sets runs at once; creating, starting from a template and finishing ask for confirmation. Common Italian and English phrases are understood without any key; `OPENAI_API_KEY` in the backend environment is optional and handles the rest.
 - **Voice mode** runs a whole workout hands-free from Home or the session editor. It needs a connection.
 - **Offline workouts**, rest and round timers, exercise reordering, last session, volume and personal records.
-- **Deploy**: `scripts/auto-deploy.sh` runs on the server and publishes a new `main` commit only after its CI checks pass, with rollback on failure.
+- **Training export**: a token created in Settings lets a report read the workouts, and nothing else.
+- **Deploy**: `scripts/auto-deploy.sh` runs on the server and publishes a new `main` commit only after its CI checks pass, with rollback on failure. The frontend is built by GitHub, not on the server.
 
 See [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) §§2.16–2.20 for implementation details and §8 for the roadmap.
