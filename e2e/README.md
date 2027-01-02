@@ -41,7 +41,7 @@ and the HTML report goes to `playwright-report/`.
 | `workout-lifecycle.spec.ts` | Add/remove exercise, rename, history list, delete (and cancel delete)                   |
 | `templates.spec.ts`       | Save workout as template, start from it, delete template; missing maximum time, Italian targets |
 | `offline-first.spec.ts`   | Whole workout created/finished offline then synced, offline reload, sync indicator, dead connection |
-| `exercise-picker.spec.ts` | Search, empty state, "Added" marker, touch target sizes                                   |
+| `exercise-picker.spec.ts` | Search, empty state, "Added" marker, touch target sizes, new exercise found again offline  |
 | `typed-input.spec.ts`     | Values typed key by key (km, min/sec), emptied weight, impossible values                  |
 | `history.spec.ts`         | Last session, volume and records, online and offline; workouts deleted elsewhere do not count |
 | `planned-sets.spec.ts`    | One-tap planned sets, and touching a field never logs one                                  |
@@ -50,9 +50,11 @@ and the HTML report goes to `playwright-report/`.
 | `rest-timer.spec.ts`      | Rest countdown: start, reload, end, offline, off, voice                                    |
 | `voice-mode.spec.ts`      | Voice plan, log, undo, ignored chatter, finish; losing signal turns voice off              |
 | `voice-complete.spec.ts`  | A whole workout and a scheda by voice, from the Home, with one tap; exercise added with its sets, sets without a name |
+| `voice-drop.spec.ts`      | Signal lost right after a set by voice: that set and the ones typed by hand are both kept |
 | `session-edges.spec.ts`   | Warning when finishing from the detail page, impossible time and year, emptied reps, template name ready at once |
 | `language.spec.ts`        | English by default, Italian by choice, voice language kept apart                           |
 | `manual-comfort.spec.ts`  | Weight buttons, unusual weight warning, a rest for each exercise                          |
+| `export-token.spec.ts`    | Export token: created, shown once, copied, reads the workouts, revoked                    |
 | `mobile-layout.spec.ts`   | S21 emulation applied, no horizontal scroll, bottom nav reachable                         |
 
 ## Test data hygiene
